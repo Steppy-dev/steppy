@@ -155,7 +155,8 @@ class ReportStep(_Wire):
 
     ``status`` is ``passed`` when the step closed and ``running`` when it opened and
     never did — which is precisely the failing step. ``duration_ms`` is ``None``
-    there, because the end is unknown rather than zero.
+    there, because the end is unknown rather than zero. ``skipped`` is a step a
+    test skipped itself in (``pytest.skip()``), closed when the test ended.
     """
 
     step: int
@@ -189,6 +190,9 @@ class ReportVariant(_Wire):
     attempt_outcomes: list[str] = Field(default_factory=list)
     failed_step: Optional[int] = None
     failed_step_title: str = ""
+    #: ``manifest.tests[].skipped_step``: the step a skipped test skipped itself in.
+    skipped_step: Optional[int] = None
+    skipped_step_title: str = ""
     #: 8-hex group id from ``_parallel/fingerprint``, joining this to a cause.
     fingerprint: Optional[str] = None
     #: Decoded tail, at most 15 lines (``results.FAIL_TAIL_LINES``).

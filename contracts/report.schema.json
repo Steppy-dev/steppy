@@ -729,7 +729,7 @@
     },
     "ReportStep": {
       "additionalProperties": true,
-      "description": "One step of one attempt.\n\n``step`` is the **scenario** step number and the sequence is **sparse**: a step\nskipped by ``only-in:`` or ``layouts:`` emits no events, so gaps are expected\nand must never be renumbered. There is no total-step count anywhere in a\nbundle, so this is \"step 7\", never \"step 7 of 12\".\n\n``status`` is ``passed`` when the step closed and ``running`` when it opened and\nnever did \u2014 which is precisely the failing step. ``duration_ms`` is ``None``\nthere, because the end is unknown rather than zero.",
+      "description": "One step of one attempt.\n\n``step`` is the **scenario** step number and the sequence is **sparse**: a step\nskipped by ``only-in:`` or ``layouts:`` emits no events, so gaps are expected\nand must never be renumbered. There is no total-step count anywhere in a\nbundle, so this is \"step 7\", never \"step 7 of 12\".\n\n``status`` is ``passed`` when the step closed and ``running`` when it opened and\nnever did \u2014 which is precisely the failing step. ``duration_ms`` is ``None``\nthere, because the end is unknown rather than zero. ``skipped`` is a step a\ntest skipped itself in (``pytest.skip()``), closed when the test ended.",
       "properties": {
         "action": {
           "default": "",
@@ -938,6 +938,23 @@
         "outcome": {
           "default": "unknown",
           "title": "Outcome",
+          "type": "string"
+        },
+        "skipped_step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped Step"
+        },
+        "skipped_step_title": {
+          "default": "",
+          "title": "Skipped Step Title",
           "type": "string"
         },
         "steps": {

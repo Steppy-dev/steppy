@@ -169,6 +169,10 @@ class BundleTest(_Wire):
     #: ``None``, so a consumer that needs to tell the two apart should look for
     #: ``step-start`` records in ``events/``.
     failed_step: Optional[int] = None
+    #: The step a skipped test skipped itself in (``pytest.skip()`` inside a
+    #: step): it never ended, like a failing step, but nothing failed there.
+    #: ``None`` for a test that was not skipped, or skipped before its steps.
+    skipped_step: Optional[int] = None
 
 
 class BundleFile(_Wire):

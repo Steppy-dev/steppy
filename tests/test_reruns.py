@@ -69,6 +69,8 @@ def test_flow(editor_page):
     if "skip" in DONE[-1]:
         pytest.skip("not now")
     _steppy_mark_step(2, 'Submit the order', 'click')
+    if "bail" in DONE[-1]:
+        pytest.skip("only in Dutch")
     assert "fail" not in DONE[-1], f"body of attempt {len(DONE)}"
     _steppy_end_step(2)
 """
@@ -260,6 +262,16 @@ def test_a_retry_that_skips_is_skipped(retried):
     run = retried("fail,skip")
     assert run.outcomes == ["failed", "skipped"]
     assert run.verdict()[0].outcome == "skipped"
+
+
+def test_a_test_that_skips_itself_inside_a_step_is_skipped_there(retried):
+    """`pytest.skip()` in step 2 leaves it open: where the test skipped, not a lost record."""
+    run = retried("bail")
+    assert run.outcomes == ["skipped"]
+    assert [(s.step, s.status) for s in run.attempts[0].steps] == [(1, "passed"), (2, "skipped")]
+    test, _, warnings = run.verdict()
+    assert (test.outcome, test.failed_step, test.skipped_step) == ("skipped", None, 2)
+    assert warnings == []
 
 
 def test_a_test_that_passes_at_once_is_not_affected(retried):

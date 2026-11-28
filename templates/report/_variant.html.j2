@@ -80,12 +80,12 @@
 
 {% macro small_step(v, s, root) -%}
 <li class="steppy-step" id="{{ s.anchor }}" data-status="{{ s.status }}">
-    <span class="steppy-step-icon">{{ icon(s.status, 'Failed' if s.kind == 'f' else 'Passed') }}</span>
+    <span class="steppy-step-icon">{{ icon(s.status, {'f': 'Failed', 's': 'Skipped'}.get(s.kind, 'Passed')) }}</span>
     <span class="steppy-step-num">{{ s.n }}</span>
     <span class="steppy-step-body">
         <span class="steppy-step-title">
             <span>{{ s.title or 'Step %d' % s.n }}</span>
-            {% if s.kind == 'f' %}<span class="steppy-tag steppy-tag--fail">failed here</span>{% endif %}
+            {% if s.kind == 'f' %}<span class="steppy-tag steppy-tag--fail">failed here</span>{% elif s.kind == 's' %}<span class="steppy-tag">skipped here</span>{% endif %}
             {{ copy_link(root ~ s.href, 'Link to step %d of %s%s' % (s.n, v.ref.scenario, v.where)) }}
         </span>
         {% if s.action %}<code class="steppy-step-action">{{ s.action }}</code>{% endif %}
@@ -108,6 +108,8 @@
         {{ facts(s) }}
         {% if s.kind == 'f' %}
         {{ chip('failed', 'Failed here') }}
+        {% elif s.kind == 's' %}
+        <span class="steppy-step-outcome">{{ icon('skipped', size=14) }}<span>Skipped here</span></span>
         {% else %}
         <span class="steppy-step-outcome">{{ icon('passed', size=14) }}<span>Passed</span></span>
         {% endif %}
@@ -199,6 +201,8 @@
             </ol>
             {% if v.stopped_at is not none %}
             <p class="steppy-small steppy-muted steppy-steps-end">The run stopped at step {{ v.stopped_at }}.</p>
+            {% elif v.skipped_step is not none %}
+            <p class="steppy-small steppy-muted steppy-steps-end">Skipped at step {{ v.skipped_step }}{%- if v.skipped_step_title %}, {{ v.skipped_step_title }}{% endif %}.</p>
             {% endif %}
             {% else %}
             <p class="steppy-small steppy-muted">No step was recorded for this variant.</p>

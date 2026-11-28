@@ -696,3 +696,28 @@ def test_a_page_skips_no_heading_level(tmp_path: Path):
 def test_hide_target_shows_only_where_there_is_one_to_hide(tmp_path: Path):
     html = _read(_render(_model([_test(outcome="failed")]), tmp_path), "index.html")
     assert "Hide target" not in html
+
+
+# ── where a variant stopped ─────────────────────────────────────────────────
+
+
+def _attempt(nodeid: str, outcome: str, open_step: int):
+    from steppy.bundle.results import steps_from_records
+
+    events = [
+        {"kind": "test-start", "ts": 1.0, "nodeid": nodeid},
+        {"kind": "step-start", "ts": 1.0, "nodeid": nodeid, "step": 1, "title": "Open", "action": "navigate"},
+        {"kind": "step-end", "ts": 1.2, "nodeid": nodeid, "step": 1},
+        {"kind": "step-start", "ts": 1.5, "nodeid": nodeid, "step": open_step, "title": "Pay", "action": "click"},
+        {"kind": "test-end", "ts": 2.0, "nodeid": nodeid, "outcome": outcome, "duration_ms": 1000},
+    ]
+    return steps_from_records(events)
+
+
+def test_a_variant_that_skipped_itself_in_a_step_says_so(tmp_path: Path):
+    test = _test(outcome="skipped", skipped_step=4)
+    site = _render(_model([test], attempts=_attempt(test.nodeid, "skipped", 4)), tmp_path)
+    html = _read(site, "scenarios/order-lifecycle.html")
+    assert "Skipped at step 4, Pay." in html
+    assert "Skipped here" in html
+    assert "The run stopped at step" not in html

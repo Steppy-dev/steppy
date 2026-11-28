@@ -263,6 +263,24 @@ def test_a_flat_run_has_one_result_column():
     assert view.variant is not None and view.variant.anchor == "a/-/-"
 
 
+def test_a_test_that_skipped_itself_in_a_step_says_where():
+    nodeid = "tests/e2e/test_a.py::test_flow"
+    events = [
+        {"kind": "test-start", "ts": 1.0, "nodeid": nodeid},
+        {"kind": "step-start", "ts": 1.0, "nodeid": nodeid, "step": 1, "title": "Open", "action": "navigate"},
+        {"kind": "step-end", "ts": 1.5, "nodeid": nodeid, "step": 1},
+        {"kind": "step-start", "ts": 2.0, "nodeid": nodeid, "step": 2, "title": "Only in Dutch", "action": "custom"},
+        {"kind": "test-end", "ts": 2.5, "nodeid": nodeid, "outcome": "skipped", "duration_ms": 1500},
+    ]
+    test = _test("a", None, None, "skipped", nodeid=nodeid, skipped_step=2)
+    view = _view(test, run=_run(spec=BundleSpec()), attempts=steps_from_records(events))
+    assert view.matrix.rows[0].where == "Skipped at step 2"
+    variant = view.scenarios[0].variants[0]
+    assert (variant.kind, variant.skipped_step, variant.skipped_step_title) == ("s", 2, "Only in Dutch")
+    assert [(s.n, s.kind, s.status) for s in variant.steps] == [(1, "p", "passed"), (2, "s", "skipped")]
+    assert variant.stopped_at is None
+
+
 def test_a_variant_without_the_runs_layout_keeps_a_column_and_is_never_lost():
     """One scenario declares ``layouts:`` and another does not: the second one's failure
     must show, not read "Not run" in every column."""

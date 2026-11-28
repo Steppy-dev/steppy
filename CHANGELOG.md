@@ -16,6 +16,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`screenshot.highlight: false` is honoured**: nothing read it, so a step
   capture still outlined its target. Read from `config.yaml` at run time, like
   the highlight's colour.
+- **A `pytest.skip()` inside a step is a skip at that step**, no longer a
+  warning per variant that "a step-end record was lost". The step is closed as
+  skipped, and the report says "Skipped at step N". The bundle contract gains
+  `tests[].skipped_step`, and the report contract `variants[].skipped_step`
+  and `skipped_step_title` (additive: `steppy_bundle: 1`, `steppy_report: 1`).
 
 ## [0.10.0] - 2026-11-28
 

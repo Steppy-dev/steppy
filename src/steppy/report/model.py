@@ -239,6 +239,8 @@ def build_model(
                     attempt_outcomes=[a.outcome or "unknown" for a in runs],
                     failed_step=test.failed_step,
                     failed_step_title=_step_title(steps, test.failed_step),
+                    skipped_step=test.skipped_step,
+                    skipped_step_title=_step_title(steps, test.skipped_step),
                     fingerprint=prints.get(test.nodeid),
                     fail_tail=_decode_tail(test),
                     steps=steps,
@@ -339,11 +341,11 @@ def _steps_for(attempt, captures: dict[int, list[ReportCapture]]) -> list[Report
     return steps
 
 
-def _step_title(steps: list[ReportStep], failed_step: Optional[int]) -> str:
-    if failed_step is None:
+def _step_title(steps: list[ReportStep], number: Optional[int]) -> str:
+    if number is None:
         return ""
     for step in steps:
-        if step.step == failed_step:
+        if step.step == number:
             return step.title
     return ""
 

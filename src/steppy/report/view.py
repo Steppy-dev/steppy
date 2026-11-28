@@ -294,7 +294,7 @@ class StepView:
     href: str
     title: str
     action: str
-    #: ``p`` passed, ``f`` failed here.
+    #: ``p`` passed, ``f`` failed here, ``s`` the test skipped itself here.
     kind: str
     offset_ms: Optional[int] = None
     duration_ms: Optional[int] = None
@@ -331,6 +331,9 @@ class VariantView:
     steps: list[StepView] = field(default_factory=list)
     failed_step: Optional[int] = None
     failed_step_title: str = ""
+    #: The step a skipped variant skipped itself in (``pytest.skip()``).
+    skipped_step: Optional[int] = None
+    skipped_step_title: str = ""
     failure_shot: Optional[ShotView] = None
     fail_tail: str = ""
     flaky_note: str = ""
@@ -461,7 +464,7 @@ class _Builder:
                     href=self.step_href(ref, step.step),
                     title=step_title(step.title),
                     action=step.action,
-                    kind="f" if failed else "p",
+                    kind="f" if failed else "s" if step.status == "skipped" else "p",
                     offset_ms=step.offset_ms,
                     duration_ms=step.duration_ms,
                     recorded=step.step in recorded,
@@ -504,6 +507,8 @@ class _Builder:
             steps=self.steps(ref, variant),
             failed_step=variant.failed_step,
             failed_step_title=step_title(variant.failed_step_title),
+            skipped_step=variant.skipped_step if kind == "s" else None,
+            skipped_step_title=step_title(variant.skipped_step_title) if kind == "s" else "",
             failure_shot=self.shot(self.failure_url(variant), failing_step, "Page at the moment of failure")
             if kind == "f"
             else None,
@@ -702,6 +707,8 @@ def _row_where(m: RunModel, scenario: _Scenario) -> str:
         kind = kind_of(variant)
         if kind == "f" and variant is not None:
             return f"Failed at step {variant.failed_step}" if variant.failed_step else status_word(variant.outcome)
+        if kind == "s" and variant is not None and variant.skipped_step:
+            return f"Skipped at step {variant.skipped_step}"
         return "Passed on retry" if kind == "k" else ""
     parts = []
     for kind, verb in (("f", "Fails"), ("k", "Flaky")):

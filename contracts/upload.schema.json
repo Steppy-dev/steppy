@@ -507,6 +507,18 @@
         "scenario": {
           "title": "Scenario",
           "type": "string"
+        },
+        "skipped_step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped Step"
         }
       },
       "required": [

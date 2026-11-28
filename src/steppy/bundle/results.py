@@ -163,12 +163,17 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
         # pass, and we cannot say it failed on its own merits.
         outcome = row["outcome"] or "error"
         fail_tail_b64 = row["fail_tail_b64"]
+        skipped_step = None
         if row["rerun"]:
             outcome = _UNRECORDED_RERUN
             failed_step = None
             unrecorded += 1
         else:
             failed_step = _failed_step(row, outcome, warnings)
+            if outcome == "skipped":
+                # `pytest.skip()` inside a step leaves it open: that step is where
+                # the test skipped itself, and no record was lost.
+                skipped_step = row["open_step"]
             if outcome in ("passed", "skipped"):
                 # It ended well on a retry: show the failure it recovered from.
                 fail_tail_b64 = fail_tail_b64 or row["earlier_tail_b64"]
@@ -183,6 +188,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 duration_ms=row["duration_ms"],
                 fail_tail_b64=fail_tail_b64,
                 failed_step=failed_step,
+                skipped_step=skipped_step,
             )
         )
     if unrecorded:
@@ -204,9 +210,13 @@ def _failed_step(row: dict, outcome: str, warnings: list[str]) -> Optional[int]:
     * the test passed — every step closed, nothing failed;
     * the test failed in fixture teardown or between steps — every step closed
       too, so blaming the final one would point a reader at working code.
+
+    A skipped test leaves a step open when it skipped itself inside it
+    (``pytest.skip()``): that is ``skipped_step``, not a failure and not a lost
+    record.
     """
     open_step = row.get("open_step")
-    if open_step is None:
+    if open_step is None or outcome == "skipped":
         return None
     if outcome not in ("failed", "error"):
         # A passing test with an unclosed step means the emitter dropped a
@@ -249,7 +259,8 @@ class StepRecord:
     ``status`` is ``passed`` when the step closed, ``running`` when it opened and
     never did (which is the failing step, by the same rule as
     :func:`_failed_step`), and ``duration_ms`` is ``None`` in that case because
-    the end is genuinely unknown rather than zero.
+    the end is genuinely unknown rather than zero. ``skipped`` when the test
+    skipped itself inside the step, which then ends with the test.
     """
 
     __slots__ = ("step", "title", "action", "status", "started_at", "ended_at")
@@ -429,6 +440,13 @@ def steps_from_records(records) -> dict[str, list[TestAttempt]]:
         if kind == "test-end":
             attempt.outcome = event.get("outcome")
             attempt.duration_ms = event.get("duration_ms")
+            if attempt.outcome == "skipped":
+                # A test that skipped itself inside a step never ends that step;
+                # it ends here, as skipped, not as the step a failure stopped in.
+                for record in attempt.steps:
+                    if record.status == "running":
+                        record.status = "skipped"
+                        record.ended_at = _ts(event)
         elif kind == "step-start":
             step = event.get("step")
             if isinstance(step, int):

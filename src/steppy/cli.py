@@ -2747,6 +2747,13 @@ from .tours_cli import register_tours  # noqa: E402
 
 register_tours(app)
 
+# Publishing to Steppy Cloud (`steppy publish guides|tours`). Leaf module: the
+# client, the planner and the build config reader are imported inside the
+# command bodies (tests/test_no_cloud_import_on_default_path.py).
+from .publish_cli import register_publish  # noqa: E402
+
+register_publish(app)
+
 
 if __name__ == "__main__":
     app()

@@ -19,7 +19,7 @@ import sys
 import pytest
 
 _CLOUD_MODULE_PREFIX = "steppy.cloud"
-_RELOADED = ("steppy.cloud", "steppy.cli", "steppy.bundle_cli")
+_RELOADED = ("steppy.cloud", "steppy.cli", "steppy.bundle_cli", "steppy.publish_cli")
 
 
 def _is_reloaded(name: str) -> bool:
@@ -38,7 +38,9 @@ def _restore_the_modules_these_tests_reload():
     import steppy
 
     saved = {name: module for name, module in sys.modules.items() if _is_reloaded(name)}
-    attributes = {name: getattr(steppy, name) for name in ("cloud", "cli", "bundle_cli") if hasattr(steppy, name)}
+    attributes = {
+        name: getattr(steppy, name) for name in ("cloud", "cli", "bundle_cli", "publish_cli") if hasattr(steppy, name)
+    }
     yield
     for name in [name for name in sys.modules if _is_reloaded(name)]:
         del sys.modules[name]
@@ -80,22 +82,33 @@ def test_bundle_cli_module_load_does_not_import_cloud():
     assert not leaked, f"Importing steppy.bundle_cli pulled in: {leaked}."
 
 
+def test_publish_cli_module_load_does_not_import_cloud():
+    """``publish_cli`` hosts ``steppy publish`` and is imported eagerly by cli.py."""
+    _purge(_CLOUD_MODULE_PREFIX)
+    sys.modules.pop("steppy.publish_cli", None)
+    import steppy.publish_cli  # noqa: F401
+
+    leaked = _loaded(_CLOUD_MODULE_PREFIX)
+    assert not leaked, f"Importing steppy.publish_cli pulled in: {leaked}."
+
+
 _PROBE = """
 import sys
 import steppy.bundle_cli  # noqa: F401
+import steppy.publish_cli  # noqa: F401
 
 leaked = sorted(n for n in sys.modules if n == "httpx" or n.startswith("httpx."))
 print(",".join(leaked))
 """
 
 
-def test_importing_the_bundle_cli_does_not_import_httpx():
+def test_importing_the_bundle_and_publish_clis_does_not_import_httpx():
     """A subprocess, for the same reason its sibling guard uses one: ``httpx``
     is an ordinary installed package that other tests legitimately import, so an
     in-process ``sys.modules`` check would be defeated by test ordering."""
     result = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, text=True)
     assert result.returncode == 0, f"probe failed:\n{result.stdout}\n{result.stderr}"
     assert not result.stdout.strip(), (
-        f"steppy.bundle_cli pulled in httpx: {result.stdout.strip()}. "
-        "`steppy bundle upload` must import steppy.cloud inside its command body."
+        f"steppy.bundle_cli or steppy.publish_cli pulled in httpx: {result.stdout.strip()}. "
+        "`steppy bundle upload` and `steppy publish` must import steppy.cloud inside their command bodies."
     )

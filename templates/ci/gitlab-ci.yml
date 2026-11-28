@@ -169,6 +169,38 @@ e2e:
 # `steppy report`, `steppy guide` or `steppy build` works unchanged on a
 # downloaded artifact.
 #
+# ── Publishing guides and tours to Steppy Cloud ───────────────────────────────
+#
+# Steppy Cloud can host the guide site `steppy build` writes (target: 'static')
+# and the in-app tour files `steppy tours` writes: an app then reads its tours
+# from a channel, and a tour fix reaches it without a redeploy. Nothing is
+# published unless `steppy publish` runs; `steppy build` and `steppy tours`
+# never publish.
+#
+# A project's hosting starts PRIVATE: readers need a session. The access level
+# (private, unlisted or public) is a setting on the project's Guides page and
+# applies to the production channel, `prod`; every other channel stays private.
+#
+# STEPPY_API_KEY and STEPPY_URL as for the upload above. `steppy build` reads
+# steppy.guide.config.ts with `npx tsx`, so the image needs Node:
+#
+# publish:
+#   script:
+#     - steppy run --guide ${STEPPY_API_KEY:+--upload}
+#     - steppy build && steppy tours
+#     - CHANNEL=$([ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && echo prod || echo staging)
+#     - steppy publish guides --channel "$CHANNEL"
+#     - steppy publish tours --channel "$CHANNEL"
+#   rules:
+#     - if: $STEPPY_API_KEY
+#
+# The default branch publishes to `prod`, any other branch to `staging`. An
+# unchanged site sends nothing, and a re-run after an interruption sends only
+# what is missing. Leave out `steppy tours` and `steppy publish tours` without
+# in-app tours, and build without --video: video is not hosted yet. A build with
+# `seo.mode: 'public'` should set `seo.baseUrl` to the production address that
+# `steppy publish guides` prints.
+#
 # ── Running in parallel ───────────────────────────────────────────────────────
 #
 # `steppy run --workers 4` needs a `parallel:` block + per-app internal_url in

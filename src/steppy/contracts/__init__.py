@@ -19,12 +19,13 @@ Compatibility rules, enforced in code rather than by convention:
 4. **Absent keys default** — inherited from the screenshot sidecars, whose
    ``device_scale_factor`` is the worked example (absent means 1).
 
-Three contracts live here: ``bundle`` (``manifest.json`` — what a run
-*produced*), ``report`` (``report.json`` — what a run *means*) and ``upload``
-(the ``/v1`` calls that send both to a Steppy Cloud instance). Only ``bundle``
-is re-exported below, because the modules define ``accepts`` and
-``schema_json`` and flattening them would collide; import
-``steppy.contracts.report`` and ``steppy.contracts.upload`` directly.
+The wire contracts here: ``bundle`` (``manifest.json`` — what a run
+*produced*), ``report`` (``report.json`` — what a run *means*), ``upload``
+(the ``/v1`` calls that send both to a Steppy Cloud instance) and ``publish``
+(the ``/v1/publications`` calls that send a built guide site or a build's tour
+files to one). ``tours`` is the in-app tour file format. Only ``bundle`` is
+re-exported below, because the modules define ``accepts`` and ``schema_json``
+and flattening them would collide; import the others directly.
 """
 
 from .bundle import (

@@ -266,6 +266,44 @@ jobs:
 # downloaded artifact. Adding the `bundle` extra to the install line above gets
 # zstd compression; without it bundles are .tar.gz.
 
+# ── Publishing guides and tours to Steppy Cloud ───────────────────────────────
+#
+# Steppy Cloud can host the guide site `steppy build` writes (target: 'static')
+# and the in-app tour files `steppy tours` writes: an app then reads its tours
+# from a channel, and a tour fix reaches it without a redeploy. Nothing is
+# published unless `steppy publish` runs; `steppy build` and `steppy tours`
+# never publish.
+#
+# A project's hosting starts PRIVATE: readers need a session. The access level
+# (private, unlisted or public) is a setting on the project's Guides page and
+# applies to the production channel, `prod`; every other channel stays private.
+#
+# A guide-capture job, once the stack is up. `steppy build` reads
+# steppy.guide.config.ts with `npx tsx`, so the job needs Node
+# (actions/setup-node). Set the key and the address on the JOB, so the `if:`
+# below can see the key:
+#
+#   jobs:
+#     guides:
+#       env:
+#         STEPPY_API_KEY: ${{ secrets.STEPPY_API_KEY }}
+#         STEPPY_URL: ${{ vars.STEPPY_URL }}
+#
+#   - run: steppy run --guide ${STEPPY_API_KEY:+--upload}
+#   - run: steppy build && steppy tours
+#   - if: env.STEPPY_API_KEY != ''
+#     run: |
+#       channel=${{ github.ref_name == github.event.repository.default_branch && 'prod' || 'staging' }}
+#       steppy publish guides --channel "$channel"
+#       steppy publish tours --channel "$channel"
+#
+# The default branch publishes to `prod`, any other branch to `staging`. An
+# unchanged site sends nothing, and a re-run after an interruption sends only
+# what is missing. Leave out `steppy tours` and `steppy publish tours` without
+# in-app tours, and build without --video: video is not hosted yet. A build with
+# `seo.mode: 'public'` should set `seo.baseUrl` to the production address that
+# `steppy publish guides` prints.
+
 # ── Running in parallel ───────────────────────────────────────────────────────
 #
 # For a large suite, swap the run step for `steppy run --workers 4 --trace`. Note

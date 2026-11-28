@@ -6,6 +6,26 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`steppy publish guides`** publishes the guide site `steppy build` wrote
+  (`target: 'static'`) to Steppy Cloud, one version of one role's site, and
+  **`steppy publish tours`** publishes the in-app tour files `steppy tours`
+  wrote for one build id, after checking them as the overlay would. Neither
+  builds, and nothing is published unless one of them runs. `--channel` points a
+  channel at the new version (any value works, a branch name included: the
+  command prints the name it becomes); without it the publish makes a version
+  only. A publication is identified by the digest of its files, so publishing
+  an unchanged tree again sends nothing and an interrupted publish resumes by
+  running it again. `--dry-run` lists what would be sent, `--json` prints the
+  server's answer. Exit codes: 0 published, 1 the publish failed, 2 an input
+  error found before any request (no build output, the Angular target, a video,
+  a tree for another build id). See `docs/publishing.md`.
+- **The publishing protocol is a published contract**: `steppy.contracts.publish`
+  and `contracts/publish.schema.json`. `GET /v1/key`'s answer gains an optional
+  `hosting` (the project's base address, production channel and access level).
+- The scaffolded CI workflows (`steppy init --ci`, `--ci-gitlab`) carry the
+  publish steps, commented out.
+
 ## [0.10.1] - 2026-11-29
 
 **After upgrading, run `steppy generate`.** Most of this release is in the

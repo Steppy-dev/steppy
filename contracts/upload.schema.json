@@ -705,10 +705,58 @@
       "title": "FinalizeResponse",
       "type": "object"
     },
+    "HostingRef": {
+      "additionalProperties": true,
+      "description": "Where a project's published guides and tour files are served (spec G13).\n\nRead by ``steppy publish guides`` to compare a build's ``seo.baseUrl`` with\nthe production address, ``<base><role>/``. Every field may be absent.",
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "production_channel": {
+          "default": "prod",
+          "title": "Production Channel",
+          "type": "string"
+        }
+      },
+      "title": "HostingRef",
+      "type": "object"
+    },
     "KeyResponse": {
       "additionalProperties": true,
       "description": "``GET /v1/key``: who the key is. The start check of ``steppy run --upload``.",
       "properties": {
+        "hosting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HostingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "project": {
           "$ref": "#/$defs/ProjectRef"
         }

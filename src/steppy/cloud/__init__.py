@@ -1,11 +1,13 @@
-"""The client for a Steppy Cloud instance: uploading a run's results.
+"""The client for a Steppy Cloud instance: uploading a run's results, publishing guides and tours.
 
 Steppy works with no cloud at all, and nothing outside this package may assume
 one exists. What lives here is the *client* half of the upload protocol
 (:mod:`steppy.contracts.upload`): ``steppy run --upload`` and ``steppy bundle
-upload``. It is open source on purpose: it runs inside a customer's CI holding
-their repository and their credentials, and a closed binary doing that fails
-the security review Steppy's whole positioning is built on passing.
+upload``, and of the publishing protocol (:mod:`steppy.contracts.publish`):
+``steppy publish guides`` and ``steppy publish tours``. It is open source on
+purpose: it runs inside a customer's CI holding their repository and their
+credentials, and a closed binary doing that fails the security review Steppy's
+whole positioning is built on passing.
 
 **Lazy-imported only.** ``httpx`` costs ~40ms at import and no other command
 needs it, so every import of this package lives inside a command body. Guard:
@@ -16,6 +18,8 @@ Split by concern, and the split is the boundary worth keeping:
 ``client``  transport — where the instance is, the API key, retries, errors
 ``upload``  the upload protocol, and the only module that knows what a run's
             files are
+``publish`` the publishing protocol; what a publication holds is
+            :mod:`steppy.publication`'s, which needs no server
 """
 
 from .client import (
@@ -27,6 +31,7 @@ from .client import (
     Endpoint,
     resolve_endpoint,
 )
+from .publish import PlanSource, PublishOutcome, publish
 from .upload import (
     ArchiveSource,
     BlobSource,
@@ -57,12 +62,15 @@ __all__ = [
     "CloudError",
     "CloudUnreachable",
     "Endpoint",
+    "PlanSource",
+    "PublishOutcome",
     "ReportedSource",
     "TreeSource",
     "UploadOutcome",
     "attach_report",
     "check_key",
     "connect",
+    "publish",
     "resolve_endpoint",
     "upload_run",
 ]

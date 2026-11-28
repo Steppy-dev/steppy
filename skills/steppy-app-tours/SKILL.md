@@ -451,6 +451,14 @@ app's origin, and the app's CSP needs it in `connect-src`. A guide behind a logi
 cannot serve the files directly: use a same-origin proxy that relays the bytes
 unchanged, or the `source` hook. Keep it bundled unless there is a reason not to.
 
+A project on Steppy Cloud can publish the tour files to a channel instead (the CI skill's
+"Publishing guides and tours"): `manifest` is then
+`https://<project>.<content domain>/-/tours/<channel>/{buildId}/tours.manifest.json`, readable
+without credentials, with CORS for the app origins declared on the project's page. For a
+published fix to reach the app without a redeploy, run **remote only** (`manifest` +
+`build-id`, no bundled manifest of that build): a bundled manifest of the same build pins
+every hash, so a changed file fails its check and the bundled copy wins, by design.
+
 ## Check that it works
 
 1. Rebuild and start the app, open it as the tour's role, and start the tour from its

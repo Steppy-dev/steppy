@@ -19,7 +19,13 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from ..buildid import BuildIdError, resolve_build_id
-from ..contracts.tours import TourDataInvalid, TourSchemaUnsupported, check_consistency, parse_tours_manifest
+from ..contracts.tours import (
+    TourDataInvalid,
+    TourSchemaUnsupported,
+    ToursManifest,
+    check_consistency,
+    parse_tours_manifest,
+)
 from ..naming import GUIDE_SITE_TOURS_DIR, TOURS_MANIFEST_FILENAME
 from .paths import TourPathError, overlaps, read_marker
 from .settings import ToursSettings
@@ -56,18 +62,30 @@ def check_build_overlaps(settings: ToursSettings, output_dir: Path, assets_dir: 
                 )
 
 
-def plan_guide_publish(
-    settings: ToursSettings,
-    *,
-    guide_slugs: Iterable[str],
-    build_locales: Iterable[str],
-) -> GuidePublishPlan:
-    """Read and verify the canonical tree for the configured build id."""
-    try:
-        build_id = resolve_build_id(settings.build_id_raw, settings.project_root)
-    except BuildIdError as exc:
-        raise TourPublishError(f"tours: {exc}") from exc
-    tree = settings.tours_root / build_id
+@dataclass(frozen=True)
+class CanonicalTree:
+    """The canonical tree of one build id, read and verified."""
+
+    directory: Path
+    build_id: str
+    manifest: ToursManifest
+    manifest_bytes: bytes
+    #: The tour files the manifest lists, by name, in name order.
+    files: dict[str, bytes]
+    #: Anything else in the directory: not part of the tree, never published.
+    unlisted: tuple[str, ...] = ()
+
+
+def read_canonical_tree(tours_root: Path, build_id: str) -> CanonicalTree:
+    """Read ``<tours_root>/<build_id>/`` and check it as the overlay would.
+
+    The manifest must be a Steppy tours manifest for *build_id*, and every file
+    it lists present with its SRI hash and its fields matching the manifest
+    (:func:`~steppy.contracts.tours.check_consistency`). Shared by ``steppy
+    build``'s guide target and ``steppy publish tours``, which both send exactly
+    these bytes somewhere an app reads them.
+    """
+    tree = tours_root / build_id
     manifest_path = tree / TOURS_MANIFEST_FILENAME
     if not manifest_path.is_file():
         raise TourPublishError(
@@ -90,11 +108,31 @@ def plan_guide_publish(
         raise TourPublishError(
             f"tours: the tree at {tree} is stale or was edited ({problems[0]}); re-run `steppy tours`"
         )
+    known = {*names, TOURS_MANIFEST_FILENAME}
+    unlisted = tuple(sorted(p.name for p in tree.iterdir() if p.name not in known))
+    return CanonicalTree(
+        directory=tree, build_id=build_id, manifest=manifest, manifest_bytes=raw, files=files, unlisted=unlisted
+    )
+
+
+def plan_guide_publish(
+    settings: ToursSettings,
+    *,
+    guide_slugs: Iterable[str],
+    build_locales: Iterable[str],
+) -> GuidePublishPlan:
+    """Read and verify the canonical tree for the configured build id."""
+    try:
+        build_id = resolve_build_id(settings.build_id_raw, settings.project_root)
+    except BuildIdError as exc:
+        raise TourPublishError(f"tours: {exc}") from exc
+    tree = read_canonical_tree(settings.tours_root, build_id)
+    manifest, files = tree.manifest, tree.files
 
     warnings = list(_guide_link_warnings(settings, manifest, files, set(guide_slugs), set(build_locales)))
     return GuidePublishPlan(
         build_id=build_id,
-        files=(*((name, files[name]) for name in names), (TOURS_MANIFEST_FILENAME, raw)),
+        files=(*files.items(), (TOURS_MANIFEST_FILENAME, tree.manifest_bytes)),
         tour_ids=tuple(tour.id for tour in manifest.tours),
         warnings=tuple(warnings),
     )

@@ -278,6 +278,18 @@
           "title": "Executor",
           "type": "string"
         },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
         "git": {
           "$ref": "#/$defs/BundleGit"
         },
@@ -287,6 +299,18 @@
         },
         "spec": {
           "$ref": "#/$defs/BundleSpec"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
         },
         "steppy_version": {
           "title": "Steppy Version",

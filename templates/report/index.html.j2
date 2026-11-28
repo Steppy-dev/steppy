@@ -65,8 +65,10 @@
                 {% if header.shape %}<span>{{ header.shape }}</span>{% endif %}
                 {% if report.run.spec.guide %}<span>guide capture</span>{% endif %}
                 {% if report.run.spec.workers and report.run.spec.workers > 1 %}<span>{{ report.run.spec.workers }} workers</span>{% endif %}
-                {# Named for what it is: under --workers N this is not wall clock,
-                   and a bundle carries no finished_at to compute that from. #}
+                {# The run's wall clock, from the start and end it recorded (none
+                   before 0.10.1), then the test time, named for what it is: under
+                   --workers N the tests run side by side, so the two differ. #}
+                {% if header.run_duration_ms is not none %}<span>{{ header.run_duration_ms | duration }} from start to end</span>{% endif %}
                 {% if report.totals.tests %}<span>{{ report.totals.duration_ms_sum | duration }} of test time</span>{% endif %}
             </p>
         </section>

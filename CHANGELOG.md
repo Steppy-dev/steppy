@@ -23,6 +23,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   declared, once per mask until it matches; it never fails a test or a
   capture. The failure screenshot, which takes every step's masks at once, can
   only show that a mask matched.
+- **A run records when its tests started and when they were done**:
+  `started_at` and `finished_at` in `output/.steppy-run.json` (single-worker
+  and `--workers N` alike), and in the bundle contract as `run.started_at` and
+  `run.finished_at` (ISO 8601, UTC, to the millisecond; additive,
+  `steppy_bundle: 1` and `steppy_report: 1` unchanged). The report's header
+  shows the run's wall clock ("4m 03s from start to end") beside its test
+  time. A run recorded before 0.10.1 has neither, and reads as before.
 
 ### Changed
 - **`steppy guide` and `steppy build` skip a symlink or a junction under

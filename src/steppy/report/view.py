@@ -21,6 +21,7 @@ image needs it and a static page cannot measure it.
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from dataclasses import dataclass, field
 from typing import Iterable, NamedTuple, Optional, Sequence
@@ -880,6 +881,23 @@ class HeaderView:
     when: str = ""
     created_at: str = ""
     shape: str = ""
+    #: Wall clock, from the run's start to its end; ``None`` when it recorded
+    #: neither (before 0.10.1) or never finished.
+    run_duration_ms: Optional[int] = None
+
+
+def run_duration_ms(started_at: Optional[str], finished_at: Optional[str]) -> Optional[int]:
+    """How long the run took, from the times it recorded; ``None`` when they do not say.
+
+    Not the test time: under ``--workers N`` the tests run side by side, and the
+    run also spent time on its stacks.
+    """
+    try:
+        elapsed = dt.datetime.fromisoformat(finished_at) - dt.datetime.fromisoformat(started_at)
+    except (TypeError, ValueError):
+        return None  # Absent, not a time, or one with a zone and one without.
+    ms = round(elapsed.total_seconds() * 1000)
+    return ms if ms >= 0 else None
 
 
 def _header(b: _Builder) -> HeaderView:
@@ -927,6 +945,7 @@ def _header(b: _Builder) -> HeaderView:
         when=when_text(run.created_at),
         created_at=run.created_at,
         shape=shape or ("No locales or layouts" if kinds else ""),
+        run_duration_ms=run_duration_ms(run.started_at, run.finished_at),
     )
 
 

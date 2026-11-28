@@ -47,7 +47,7 @@ from .parser import (
 from .generator import SteppyGenerator
 from .generation import stale_message as _stale_conftest_message
 from .masks import read_event_texts, unmatched_mask_warnings
-from .runmeta import bundle_dirs, new_run_id, prune_recorded_runs, write_run_sidecar
+from .runmeta import bundle_dirs, new_run_id, prune_recorded_runs, record_run_finished, write_run_sidecar
 
 # NOTE: `.guide` (jinja2 + markdown_it) and `.auth` (httpx + playwright) are
 # deliberately NOT imported here. Between them they cost ~138ms of import time,
@@ -1424,6 +1424,7 @@ def run(
             env=env,
             cwd=Path.cwd(),
         )
+        record_run_finished(Path.cwd(), run_id)
 
         # Post-run coverage merge. Runs even on nonzero pytest exit — failed
         # scenarios still exercised surface (their records carry outcome) —

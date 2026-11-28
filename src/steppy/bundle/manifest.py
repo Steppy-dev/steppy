@@ -78,6 +78,12 @@ def contract_metadata(meta: RunMetadata) -> tuple[BundleGit, Optional[BundleCi]]
     return git, ci
 
 
+def _stamp(sidecar: Optional[dict], key: str) -> Optional[str]:
+    """A time the run recorded, as it recorded it; ``None`` when it recorded none."""
+    value = (sidecar or {}).get(key)
+    return value if isinstance(value, str) and value else None
+
+
 def _spec_from_sidecar(sidecar: Optional[dict]) -> BundleSpec:
     if not sidecar:
         return BundleSpec()
@@ -356,11 +362,14 @@ def build(
     # re-bundling an unchanged tree must produce identical bytes, or the
     # content-addressed upload protocol re-sends everything every time.
     created_at = (sidecar or {}).get("created_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    started_at, finished_at = (_stamp(sidecar, key) for key in ("started_at", "finished_at"))
     manifest = BundleManifest(
         steppy_bundle=BUNDLE_SCHEMA_VERSION,
         run=BundleRun(
             run_id=run_id,
             created_at=created_at,
+            started_at=started_at,
+            finished_at=finished_at,
             steppy_version=__version__,
             executor=executor,
             git=git or BundleGit(),

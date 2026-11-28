@@ -163,6 +163,18 @@
           "title": "Executor",
           "type": "string"
         },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
         "git": {
           "$ref": "#/$defs/BundleGit"
         },
@@ -172,6 +184,18 @@
         },
         "spec": {
           "$ref": "#/$defs/BundleSpec"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
         },
         "steppy_version": {
           "title": "Steppy Version",
@@ -790,7 +814,7 @@
     },
     "ReportTotals": {
       "additionalProperties": true,
-      "description": "Run-level arithmetic.\n\n``duration_ms_sum`` is the **sum of test durations**, not wall clock. Under\n``--workers N`` those differ by roughly N, and a bundle carries no\n``finished_at`` to compute the real elapsed time from \u2014 so the field is named\nfor what it actually is rather than implying a number it cannot know.",
+      "description": "Run-level arithmetic.\n\n``duration_ms_sum`` is the **sum of test durations**, not wall clock. Under\n``--workers N`` those differ by roughly N, so the field is named for what it\nactually is. The run's wall clock is ``run.finished_at - run.started_at``,\nfor a run recorded since 0.10.1.",
       "properties": {
         "duration_ms_sum": {
           "default": 0,

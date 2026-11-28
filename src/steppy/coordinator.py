@@ -33,7 +33,14 @@ from . import exclusive, selection
 from .captures import DEFAULT_SCREENSHOTS_DIR, resolve_output_dir
 from .config import ConfigError, load_config
 from .models import SteppyConfig
-from .runmeta import EVENTS_SUBDIR, JUNIT_SUBDIR, new_run_id, prune_recorded_runs, write_run_sidecar
+from .runmeta import (
+    EVENTS_SUBDIR,
+    JUNIT_SUBDIR,
+    new_run_id,
+    prune_recorded_runs,
+    record_run_finished,
+    write_run_sidecar,
+)
 from .parser import ParseError, parse_scenarios_from_directory
 from ._parallel.compose import (
     ComposeError,
@@ -95,6 +102,10 @@ def _finalize_run(
     re-paint over the summary). Returns ``(results, orphans, verdict)`` —
     ``verdict`` is None when no retry pass ran.
     """
+    # The tests are done, the retry passes' too: the run's end, before its
+    # artifacts are collected and its stacks torn down.
+    if run_id is not None:
+        record_run_finished(project_root, run_id)
     results = queue.collect_results()
     orphans = queue.orphaned_running_tasks()
     never_started = set(never_started or ())

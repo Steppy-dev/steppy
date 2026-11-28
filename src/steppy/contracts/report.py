@@ -76,9 +76,9 @@ class ReportTotals(_Wire):
     """Run-level arithmetic.
 
     ``duration_ms_sum`` is the **sum of test durations**, not wall clock. Under
-    ``--workers N`` those differ by roughly N, and a bundle carries no
-    ``finished_at`` to compute the real elapsed time from — so the field is named
-    for what it actually is rather than implying a number it cannot know.
+    ``--workers N`` those differ by roughly N, so the field is named for what it
+    actually is. The run's wall clock is ``run.finished_at - run.started_at``,
+    for a run recorded since 0.10.1.
     """
 
     tests: int = 0

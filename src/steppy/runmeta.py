@@ -62,6 +62,18 @@ RUN_SIDECAR_NAME = ".steppy-run.json"
 RUN_SIDECAR_VERSION = 1
 
 
+def utc_stamp(at: Optional[float] = None) -> str:
+    """``2026-11-28T10:00:00.123Z``: ISO 8601, UTC, to the millisecond.
+
+    The run's start and end (``started_at``, ``finished_at``), whose difference is
+    shown as the run's duration: a second's precision would read a quick run as
+    taking no time. ``created_at`` keeps its own, older form.
+    """
+    at = time.time() if at is None else at
+    whole = int(at)
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(whole)) + f".{int((at - whole) * 1000):03d}Z"
+
+
 def new_run_id() -> str:
     """Sortable unique id for one run: ``20260806T101500Z-a1b2c3``."""
     return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:6]
@@ -131,10 +143,14 @@ def write_run_sidecar(
     run, and a bundle made later, or on another machine, would detect another
     checkout. Keys mirror ``manifest.run``, like the rest of this file.
     """
+    now = time.time()
     payload: dict[str, Any] = {
         "steppy_run": RUN_SIDECAR_VERSION,
         "run_id": run_id,
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        # Written as the tests are about to start; ``finished_at`` is added when
+        # they are done (:func:`record_run_finished`).
+        "started_at": utc_stamp(now),
         "steppy_version": __version__,
         "executor": executor,
         "spec": spec,
@@ -146,6 +162,25 @@ def write_run_sidecar(
     try:
         path = sidecar_path(project_root)
         path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        return path
+    except OSError:
+        return None
+
+
+def record_run_finished(project_root: Path, run_id: str, at: Optional[float] = None) -> Optional[Path]:
+    """Add ``finished_at`` to this run's sidecar, once its tests are done.
+
+    Only the run's own record: a sidecar another run wrote meanwhile is left
+    alone. Best-effort and never raises, like :func:`write_run_sidecar`; a run
+    without it (one killed, or recorded before 0.10.1) simply has no end time.
+    """
+    payload = read_run_sidecar(project_root)
+    if payload is None or payload.get("run_id") != run_id:
+        return None
+    payload["finished_at"] = utc_stamp(at)
+    try:
+        path = sidecar_path(project_root)
         path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         return path
     except OSError:

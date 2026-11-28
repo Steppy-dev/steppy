@@ -45,6 +45,7 @@ from .parser import (
     ParseError,
 )
 from .generator import SteppyGenerator
+from .generation import stale_message as _stale_conftest_message
 from .runmeta import bundle_dirs, new_run_id, prune_recorded_runs, write_run_sidecar
 
 # NOTE: `.guide` (jinja2 + markdown_it) and `.auth` (httpx + playwright) are
@@ -858,6 +859,17 @@ def _apply_report_and_modes(
     return trace_mode, video_mode
 
 
+def _warn_stale_conftest(tests_dir: Path) -> None:
+    """Say once that the generated conftest is older than this Steppy needs.
+
+    Only a warning: the run goes ahead with the suite it has, which may still be
+    what the user wants (a quick check before regenerating).
+    """
+    message = _stale_conftest_message(tests_dir)
+    if message:
+        console.print(f"[yellow]WARNING[/yellow] {escape(message)}", soft_wrap=True)
+
+
 def _warn_unmasked_recordings(
     trace_mode: str,
     video_mode: str,
@@ -1214,6 +1226,9 @@ def run(
                 workers = 2 if _cfg_workers == "auto" else int(_cfg_workers)
             except ConfigError:
                 workers = 1
+        # Both paths run the generated suite as it is on disk.
+        _warn_stale_conftest(tests_dir)
+
         if workers >= 2:
             from .coordinator import run_parallel
 
@@ -1498,6 +1513,7 @@ def rerun(
     with _cli_errors():
         # `rerun` needs no test_*.py check: pytest's --lf cache decides.
         require_generated_tests(tests_dir, require_test_files=False)
+        _warn_stale_conftest(tests_dir)
 
         # Check pytest cache for last-failed info
         cache_file = Path.cwd() / ".pytest_cache" / "v" / "cache" / "lastfailed"

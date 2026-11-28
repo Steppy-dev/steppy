@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`steppy run` and `steppy rerun` say when the generated suite is older than
+  the installed Steppy needs**: one warning, "run `steppy generate`", and the
+  tests run as they are. The generated `conftest.py` now carries a generation
+  number in its header (`Steppy conftest generation: 1`), raised only when a
+  release needs a regeneration; a conftest without one predates 0.10.1. The
+  number is part of the template's text, so a project's own
+  `templates/conftest.py.j2` keeps the number of the template it was copied
+  from, and the warning names it.
+
 ### Fixed
 - **`screenshot.full_page: true` takes full-page step captures.** The boxes in
   their sidecars were already in page coordinates, but the images were still

@@ -696,3 +696,55 @@ def test_a_page_skips_no_heading_level(tmp_path: Path):
 def test_hide_target_shows_only_where_there_is_one_to_hide(tmp_path: Path):
     html = _read(_render(_model([_test(outcome="failed")]), tmp_path), "index.html")
     assert "Hide target" not in html
+
+
+# ── where a variant stopped ─────────────────────────────────────────────────
+
+
+def _attempt(nodeid: str, outcome: str, open_step: int):
+    from steppy.bundle.results import steps_from_records
+
+    events = [
+        {"kind": "test-start", "ts": 1.0, "nodeid": nodeid},
+        {"kind": "step-start", "ts": 1.0, "nodeid": nodeid, "step": 1, "title": "Open", "action": "navigate"},
+        {"kind": "step-end", "ts": 1.2, "nodeid": nodeid, "step": 1},
+        {"kind": "step-start", "ts": 1.5, "nodeid": nodeid, "step": open_step, "title": "Pay", "action": "click"},
+        {"kind": "test-end", "ts": 2.0, "nodeid": nodeid, "outcome": outcome, "duration_ms": 1000},
+    ]
+    return steps_from_records(events)
+
+
+def test_a_variant_that_skipped_itself_in_a_step_says_so(tmp_path: Path):
+    test = _test(outcome="skipped", skipped_step=4)
+    site = _render(_model([test], attempts=_attempt(test.nodeid, "skipped", 4)), tmp_path)
+    html = _read(site, "scenarios/order-lifecycle.html")
+    assert "Skipped at step 4, Pay." in html
+    assert "Skipped here" in html
+    assert "The run stopped at step" not in html
+
+
+def test_a_variant_that_failed_in_teardown_says_so_with_its_log(tmp_path: Path):
+    tail = "E   RuntimeError: teardown of attempt 2"
+    test = _test(outcome="error", failed_phase="teardown", fail_tail_b64=_tail_b64(tail))
+    site = _render(_model([test], attempts=_attempt_ok(test.nodeid, "error", "error")), tmp_path)
+    html = _read(site, "scenarios/order-lifecycle.html")
+    assert "Failed in teardown: its steps ended, then a fixture's cleanup failed." in html
+    assert "teardown of attempt 2" in html
+    assert "Passed on retry" not in html
+
+
+def _attempt_ok(nodeid: str, *outcomes: str):
+    """Attempts whose steps all ended, each ending with its outcome."""
+    from steppy.bundle.results import steps_from_records
+
+    events, ts = [], 1.0
+    for outcome in outcomes:
+        events += [
+            {"kind": "test-start", "ts": ts, "nodeid": nodeid},
+            {"kind": "step-start", "ts": ts, "nodeid": nodeid, "step": 1, "title": "Open", "action": "navigate"},
+            {"kind": "step-end", "ts": ts + 0.5, "nodeid": nodeid, "step": 1},
+            {"kind": "test-end", "ts": ts + 1, "nodeid": nodeid, "outcome": "passed", "duration_ms": 1000},
+            {"kind": "test-end", "ts": ts + 1, "nodeid": nodeid, "outcome": outcome, "duration_ms": 1100},
+        ]
+        ts += 2
+    return steps_from_records(events)

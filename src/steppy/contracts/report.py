@@ -76,9 +76,9 @@ class ReportTotals(_Wire):
     """Run-level arithmetic.
 
     ``duration_ms_sum`` is the **sum of test durations**, not wall clock. Under
-    ``--workers N`` those differ by roughly N, and a bundle carries no
-    ``finished_at`` to compute the real elapsed time from — so the field is named
-    for what it actually is rather than implying a number it cannot know.
+    ``--workers N`` those differ by roughly N, so the field is named for what it
+    actually is. The run's wall clock is ``run.finished_at - run.started_at``,
+    for a run recorded since 0.10.1.
     """
 
     tests: int = 0
@@ -155,7 +155,8 @@ class ReportStep(_Wire):
 
     ``status`` is ``passed`` when the step closed and ``running`` when it opened and
     never did — which is precisely the failing step. ``duration_ms`` is ``None``
-    there, because the end is unknown rather than zero.
+    there, because the end is unknown rather than zero. ``skipped`` is a step a
+    test skipped itself in (``pytest.skip()``), closed when the test ended.
     """
 
     step: int
@@ -189,6 +190,11 @@ class ReportVariant(_Wire):
     attempt_outcomes: list[str] = Field(default_factory=list)
     failed_step: Optional[int] = None
     failed_step_title: str = ""
+    #: ``manifest.tests[].skipped_step``: the step a skipped test skipped itself in.
+    skipped_step: Optional[int] = None
+    skipped_step_title: str = ""
+    #: ``manifest.tests[].failed_phase``: ``setup``, ``call`` or ``teardown``.
+    failed_phase: Optional[str] = None
     #: 8-hex group id from ``_parallel/fingerprint``, joining this to a cause.
     fingerprint: Optional[str] = None
     #: Decoded tail, at most 15 lines (``results.FAIL_TAIL_LINES``).

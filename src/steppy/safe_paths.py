@@ -110,6 +110,82 @@ def member_path(root: Path, name: str) -> Path:
     return path
 
 
+class LinkGuard:
+    """Refuses a path under *root* that a symlink or a junction takes outside it.
+
+    For the readers of a project's own ``output/``, ``steppy guide`` and ``steppy
+    build``: there every name is the project's, so names are not judged, but a tree
+    may be an unpacked bundle from elsewhere, whose links (``step-01.png`` to
+    ``~/.ssh/id_rsa``) would otherwise be read and copied into a published site.
+    A link that stays inside keeps working, and so does *root* being a link itself.
+
+    Each refused link is reported once: ``warnings`` collects the messages, and
+    ``warn`` (when set) is called with each as it happens.
+    """
+
+    def __init__(self, root: Path, *, label: str, project_root: Optional[Path] = None, warn=None):
+        self.root = Path(os.path.abspath(root))
+        self.label = label
+        self.project_root = Path(os.path.abspath(project_root)) if project_root is not None else None
+        self.warn = warn
+        self.warnings: list[str] = []
+        self._seen: set[Path] = set()
+        try:
+            self._base: Optional[Path] = self.root.resolve()
+        except (OSError, RuntimeError, ValueError):
+            self._base = None
+
+    def allows(self, path: Path) -> bool:
+        """Whether *path* may be read. A path outside *root* is not this guard's to judge."""
+        absolute = Path(os.path.abspath(path))
+        if not absolute.is_relative_to(self.root):
+            return True
+        try:
+            if self._base is not None and absolute.resolve().is_relative_to(self._base):
+                return True
+        except (OSError, RuntimeError, ValueError):
+            pass  # A loop of links, or a name the system cannot resolve: refused.
+        self._refuse(self._link_of(absolute))
+        return False
+
+    def _link_of(self, absolute: Path) -> Path:
+        """The first link on the way from *root* down to *absolute*: what to name."""
+        current = self.root
+        for part in absolute.relative_to(self.root).parts:
+            current = current / part
+            try:
+                if current.is_symlink() or current.is_junction():
+                    return current
+            except OSError:
+                return current
+        return absolute
+
+    def _refuse(self, link: Path) -> None:
+        if link in self._seen:
+            return
+        self._seen.add(link)
+        base = self.project_root or self.root.parent
+        name = link.relative_to(base).as_posix() if link.is_relative_to(base) else link.as_posix()
+        message = f"skipped {shown(name)}: a link that leads outside {self.label}"
+        self.warnings.append(message)
+        if self.warn is not None:
+            self.warn(message)
+
+
+def output_boundary(screenshots_dir: Path, project_root: Path) -> tuple[Path, str]:
+    """The directory a reader of *screenshots_dir* keeps links inside, and its name.
+
+    The project's ``output/`` when the screenshots are under it (the default, and
+    what an unpacked bundle is); else the configured directory itself, which the
+    project chose and so trusts as a whole.
+    """
+    output = Path(os.path.abspath(Path(project_root) / "output"))
+    shots = Path(os.path.abspath(screenshots_dir))
+    if shots.is_relative_to(output):
+        return output, "output/"
+    return shots, f"{shots.name}/"
+
+
 def shown(name: object, limit: int = 120) -> str:
     """*name* as it may be printed: quoted, so no control character reaches a terminal."""
     text = ascii(name)

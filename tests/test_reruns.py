@@ -69,6 +69,8 @@ def test_flow(editor_page):
     if "skip" in DONE[-1]:
         pytest.skip("not now")
     _steppy_mark_step(2, 'Submit the order', 'click')
+    if "bail" in DONE[-1]:
+        pytest.skip("only in Dutch")
     assert "fail" not in DONE[-1], f"body of attempt {len(DONE)}"
     _steppy_end_step(2)
 """
@@ -248,6 +250,34 @@ def test_an_attempt_run_again_for_its_teardown_did_not_pass(retried):
     assert warnings == []
 
 
+def test_a_teardown_that_fails_after_a_passed_body_is_the_tests_error(retried):
+    """pytest exits 1 for it: the test errored, in teardown, with the teardown's text."""
+    run = retried("teardown", reruns=0)
+    assert run.kinds == ["test-start", "test-end:passed", "test-end:error", "test-fail-tail:teardown of attempt 1"]
+    test, tail, warnings = run.verdict()
+    assert (test.outcome, test.failed_step, test.failed_phase) == ("error", None, "teardown")
+    assert "teardown of attempt 1" in tail
+    assert warnings == []
+
+
+def test_a_teardown_that_fails_on_every_attempt_never_passed_on_retry(retried):
+    run = retried("teardown,teardown")
+    assert run.outcomes == ["error", "error"]
+    test, tail, warnings = run.verdict()
+    assert (test.outcome, test.failed_phase) == ("error", "teardown")
+    assert "teardown of attempt 2" in tail
+    assert warnings == []
+
+
+def test_a_failure_in_the_body_is_in_the_call(retried):
+    test, _, _ = retried("fail", reruns=0).verdict()
+    assert (test.outcome, test.failed_step, test.failed_phase) == ("failed", 2, "call")
+    test, _, _ = retried("setup", reruns=0).verdict()
+    assert (test.outcome, test.failed_phase) == ("error", "setup")
+    test, _, _ = retried("pass", reruns=0).verdict()
+    assert (test.outcome, test.failed_phase) == ("passed", None)
+
+
 def test_a_failing_attempt_ends_once_even_when_its_teardown_fails_too(retried):
     run = retried("fail-teardown,pass")
     assert run.outcomes == ["failed", "passed"]
@@ -260,6 +290,16 @@ def test_a_retry_that_skips_is_skipped(retried):
     run = retried("fail,skip")
     assert run.outcomes == ["failed", "skipped"]
     assert run.verdict()[0].outcome == "skipped"
+
+
+def test_a_test_that_skips_itself_inside_a_step_is_skipped_there(retried):
+    """`pytest.skip()` in step 2 leaves it open: where the test skipped, not a lost record."""
+    run = retried("bail")
+    assert run.outcomes == ["skipped"]
+    assert [(s.step, s.status) for s in run.attempts[0].steps] == [(1, "passed"), (2, "skipped")]
+    test, _, warnings = run.verdict()
+    assert (test.outcome, test.failed_step, test.skipped_step) == ("skipped", None, 2)
+    assert warnings == []
 
 
 def test_a_test_that_passes_at_once_is_not_affected(retried):
@@ -279,6 +319,7 @@ def test_a_test_that_passes_at_once_is_not_affected(retried):
         ("fail,fail", 1, "failed"),
         ("setup,pass", 0, "passed"),
         ("teardown,pass", 0, "passed"),
+        ("teardown,teardown", 1, "error"),
         ("pass", 0, "passed"),
     ],
 )
@@ -296,6 +337,12 @@ def test_the_failure_of_a_test_that_passed_on_retry_is_not_listed(retried):
     assert record.fail_tail is None
     (record,) = retried("fail,fail").bus(1)[0].tests
     assert "body of attempt 2" in record.fail_tail
+
+
+def test_a_teardown_failure_is_listed_with_its_text(retried):
+    (record,) = retried("teardown", reruns=0).bus(1)[0].tests
+    assert record.outcome == "error"
+    assert "teardown of attempt 1" in record.fail_tail
 
 
 def test_a_ci_log_says_which_attempt_it_was(retried):

@@ -27,7 +27,7 @@ from rich.markup import escape
 from rich.table import Table
 from rich.text import Text
 
-from .event_bus import EventBus, EventBusSnapshot, WorkerState
+from .event_bus import EventBus, EventBusSnapshot, WorkerState, last_attempt_tails
 from .queue import ScenarioResult
 
 
@@ -463,20 +463,17 @@ def _build_failure_rows(
     ``buses`` are additional event buses to harvest tails from — the retry pass
     runs on its own bus (a shared one would overwrite attempt 1's records), so
     without this a retried-and-still-failing scenario would print with no
-    detail at all. Later buses win, so the tail shown is the final attempt's.
+    detail at all. Each test shows one tail, its last attempt's
+    (:func:`~steppy._parallel.event_bus.last_attempt_tails`): keyed by worker,
+    a test retried on the same worker printed twice, and one retried on another
+    printed its first attempt's.
     """
-    all_buses = [bus, *(buses or [])]
-    # Group failure tails by (worker_id, scenario_slug).
-    tails_by_scenario: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for b in all_buses:
-        for t in b.snapshot().tests:
-            if t.outcome in ("failed", "error", "worker_died") and t.fail_tail:
-                tails_by_scenario.setdefault((t.worker_id, t.scenario_slug), []).append((t.nodeid, t.fail_tail))
+    tails_by_scenario = last_attempt_tails([bus, *(buses or [])])
     rows: list[_SummaryRow] = []
     for r in scenario_results:
         if r.exit_code == 0:
             continue
-        tails = tails_by_scenario.get((r.worker_id, r.slug), [])
+        tails = tails_by_scenario.get(r.slug, [])
         rows.append(
             _SummaryRow(
                 slug=r.slug,

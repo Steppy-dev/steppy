@@ -348,8 +348,11 @@ class BuildAssembler:
         self.env.globals["pick_locale"] = pick_locale
         self.env.globals["default_locale"] = build_config.default_locale
 
-        # Pre-build the GuideAssembler for step preparation
+        # Pre-build the GuideAssembler for step preparation. A link under output/
+        # that leads outside it is skipped, with a warning (an unpacked bundle
+        # used as a project may hold one); the copier below asks the same guard.
         self._guide_assembler = self._create_guide_assembler()
+        self._guide_assembler.warn = _warn
 
     def _create_guide_assembler(self) -> GuideAssembler:
         """Create a GuideAssembler with a minimal config if no steppy_config provided.
@@ -2004,6 +2007,8 @@ class BuildAssembler:
             # JSON sidecars carry bbox + viewport metadata that the runtime
             # cursor animation reads — they must travel with the PNGs.
             for src_file in sorted([*src_dir.glob("step-*.png"), *src_dir.glob("step-*.json")]):
+                if not self._guide_assembler._allows(src_file, screenshots_dir):
+                    continue
                 dest = dest_dir / src_file.name
                 rel_dest = self._rel(dest)
                 if dry_run:

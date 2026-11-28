@@ -208,9 +208,11 @@ ignore.
   (`steppy run --screenshots` or `--guide`), or delete `output/screenshots/` and the
   guides built from it.
 - **What a selector does not match.** A mask that matches nothing is not an error,
-  and a renamed test-id silently stops being masked. Look at the captures after
-  changing the app, and prefer a `data-testid` to a positional selector (the
-  selector lint of `steppy validate` reads masks too).
+  and a renamed test-id stops being masked. Since 0.10.1 `steppy run` names a mask
+  that matched nothing in any capture of a variant, at the end of the run and in the
+  report's and the bundle's warnings; it cannot tell a mask that matched the wrong
+  element. Look at the captures after changing the app, and prefer a `data-testid` to
+  a positional selector (the selector lint of `steppy validate` reads masks too).
 - **The inside of an iframe**, for a selector written for the outer page. Mask the
   `<iframe>` element, or cross into it with Playwright's
   `iframe >> internal:control=enter-frame >> .secret`.
@@ -266,9 +268,11 @@ archive's members by name and extract nothing. What Steppy cannot decide for you
   leave the directory (a current `tar`, Python's `filter="data"`), or let
   `steppy report <archive>` read it without unpacking.
 - **An unpacked bundle used as a project is trusted like one.** `steppy guide` and
-  `steppy build` read the captures under `output/` as they find them, links included,
-  and `config.yaml`, scenarios and seeds are code you run. Do not run them in a
-  directory you would not run code from.
+  `steppy build` read the captures under `output/` as they find them, except a
+  symlink or a junction that leads outside `output/`, which they skip with a warning
+  (since 0.10.1; before, a link to any file on the disk was read, and copied by
+  `steppy build` into its site). But `config.yaml`, scenarios and seeds are code you
+  run. Do not run them in a directory you would not run code from.
 - **A report you did not make the run for shows that run's content.** Look at it before
   publishing it under your name.
 

@@ -163,6 +163,16 @@ STEPPY_IT=1 python -m pytest tests/integration/test_screenshot_mask_it.py -q
 #     scroll, the keyboard, the fonts, and no request beyond the report's files.
 STEPPY_IT=1 python -m pytest tests/integration/test_report_design_it.py -q
 # Expect: 75 passed in under 1 min.
+
+# 8e. Full-page step captures and a mask that matched nothing (no Docker —
+#     needs Playwright Chromium). Serves a page 3000 px tall, clicks a target far
+#     below the fold with `screenshot.full_page: true`, and reads the pixels: the
+#     capture is the whole page, its sidecar's box lies on the target, and
+#     `highlight: false` leaves the target's own colour (`true` tints it). A
+#     project mask that matches nothing is named once at the end of the run and
+#     in the report's warnings; the scenario's mask, which matched, is not.
+STEPPY_IT=1 python -m pytest tests/integration/test_full_page_it.py -q
+# Expect: 4 passed in under 1 min.
 ```
 
 ```bash

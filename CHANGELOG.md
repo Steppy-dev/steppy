@@ -6,6 +6,76 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+**After upgrading, run `steppy generate`.** Most of this release is in the
+generated `conftest.py` and `_steppy_events.py`, which an upgrade does not
+touch: until they are regenerated, `steppy run` says so (below), and full-page
+captures, `highlight: false`, the teardown and skip fixes and the unmatched-mask
+warning do not apply. A project with its own `templates/conftest.py.j2` brings
+it up to date with the bundled template.
+
+### Added
+- **`steppy run` and `steppy rerun` say when the generated suite is older than
+  the installed Steppy needs**: one warning, "run `steppy generate`", and the
+  tests run as they are. The generated `conftest.py` now carries a generation
+  number in its header (`Steppy conftest generation: 1`), raised only when a
+  release needs a regeneration; a conftest without one predates 0.10.1. The
+  number is part of the template's text, so a project's own
+  `templates/conftest.py.j2` keeps the number of the template it was copied
+  from, and the warning names it.
+- **A mask that matched nothing is named.** A selector with a typo masked
+  nothing, and nothing said so. The generated conftest now counts each mask's
+  matches at each masked capture of a test, and a mask that never matched in a
+  variant is one warning at the end of `steppy run` (both paths), in the
+  manifest's warnings and in the report's. Counted only when a mask is
+  declared, once per mask until it matches; it never fails a test or a
+  capture. The failure screenshot, which takes every step's masks at once, can
+  only show that a mask matched.
+- **A run records when its tests started and when they were done**:
+  `started_at` and `finished_at` in `output/.steppy-run.json` (single-worker
+  and `--workers N` alike), and in the bundle contract as `run.started_at` and
+  `run.finished_at` (ISO 8601, UTC, to the millisecond; additive,
+  `steppy_bundle: 1` and `steppy_report: 1` unchanged). The report's header
+  shows the run's wall clock ("4m 03s from start to end") beside its test
+  time. A run recorded before 0.10.1 has neither, and reads as before.
+
+### Changed
+- **`steppy guide` and `steppy build` skip a symlink or a junction under
+  `output/` that leads outside it**, with one warning per link, so an unpacked
+  bundle used as a project cannot have a file from elsewhere on the disk read
+  into a guide or copied into a site. Links that stay inside `output/` keep
+  working, and so does an `output/` that is itself a link. A screenshots folder
+  configured outside `output/` is its own boundary.
+
+### Fixed
+- **`screenshot.full_page: true` takes full-page step captures.** The boxes in
+  their sidecars were already in page coordinates, but the images were still
+  the viewport, so the outline in `steppy report` and in Steppy Cloud, and the
+  guides' cursor, were off by however far the page was scrolled. A full-page
+  sidecar now also records `capture_size`, the image's CSS size, which the
+  guides scale a box against (additive: `viewport` keeps its meaning).
+- **`screenshot.highlight: false` is honoured**: nothing read it, so a step
+  capture still outlined its target. Read from `config.yaml` at run time, like
+  the highlight's colour.
+- **A `pytest.skip()` inside a step is a skip at that step**, no longer a
+  warning per variant that "a step-end record was lost". The step is closed as
+  skipped, and the report says "Skipped at step N". The bundle contract gains
+  `tests[].skipped_step`, and the report contract `variants[].skipped_step`
+  and `skipped_step_title` (additive: `steppy_bundle: 1`, `steppy_report: 1`).
+- **A teardown that fails after a passed body is the test's error**, as
+  pytest's exit code already said: in the run's records, the manifest, the
+  report ("Failed in teardown", with the teardown's log) and the parallel
+  summary, which listed the test as passed. Under `--retries`, a teardown that
+  fails on every attempt no longer reads "Passed on retry". The run records the
+  phase each test ended in, and the contracts gain `tests[].failed_phase` and
+  `variants[].failed_phase` (`setup`, `call` or `teardown`; additive).
+- **After a retry pass, the parallel summary prints one log per failing test,
+  its last attempt's.** It could print a test's log twice ("×2" for one test)
+  or only the first attempt's, depending on which worker ran each pass. The
+  `summary.txt` under `output/failures/<scenario>/` carried the first
+  attempt's text; it now carries the last one's too.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added
@@ -1451,7 +1521,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Steppy-dev/steppy/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/Steppy-dev/steppy/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Steppy-dev/steppy/compare/v0.9.0...v0.9.1

@@ -28,7 +28,10 @@ Event grammar (one per line):
     STEPPY-EVT::session-end::<unix_ts>
 
 ``outcome`` is one of ``passed|failed|skipped|error``. ``error`` covers
-setup/teardown failures (pytest's own ``E`` status).
+setup/teardown failures (pytest's own ``E`` status). A test whose body passed
+(or skipped) and whose teardown then failed ends twice: ``passed``, then
+``error`` with the teardown's tail, which is how it ended — pytest's exit code
+says so too. A reader keeps a test's last end.
 
 A test that ``--retries`` runs again in the same process (pytest-rerunfailures)
 has one ``test-start`` / ``test-end`` pair per attempt, and the last attempt is
@@ -42,7 +45,8 @@ grammars. Four kinds never appear in it (``scenario-start``, ``scenario-end``,
 ``worker-done``, ``warning``): a single pytest process cannot know them; they
 belong to the worker and the coordinator. Three appear only in it, written by
 the generated conftest: ``step-start``, ``step-end`` and ``capture`` (the
-``path`` and ``sha256`` of a step capture this run took).
+``path`` and ``sha256`` of a step capture this run took). A JSONL ``test-end``
+also carries the ``phase`` (``setup``, ``call``, ``teardown``) it was decided in.
 """
 
 from __future__ import annotations
@@ -67,6 +71,10 @@ _JSONL_SCHEMA_VERSION = 1
 # starts, and all of them go with the process (module-level state is fine
 # because the worker spawns one pytest subprocess per scenario).
 _emitted_end: dict = {}
+
+# How long each nodeid's current attempt took when it ended, so a teardown that
+# fails afterwards ends it again with the whole time, not the teardown's alone.
+_ended_ms: dict = {}
 
 # Set by pytest_configure — the pytest CaptureManager plugin. We use it to
 # suspend fd-level capture around every emit so the ``STEPPY-EVT::*`` lines
@@ -190,11 +198,12 @@ def _tail(text: str, n: int = _FAIL_TAIL_LINES) -> str:
     return "\n".join(text.splitlines()[-n:])
 
 
-def _emit_end(nodeid: str, outcome: str, report) -> None:
+def _emit_end(nodeid: str, outcome: str, report, earlier_ms: int = 0) -> None:
     _emitted_end[nodeid] = outcome
-    duration_ms = int((getattr(report, "duration", 0.0) or 0.0) * 1000)
+    duration_ms = earlier_ms + int((getattr(report, "duration", 0.0) or 0.0) * 1000)
+    _ended_ms[nodeid] = duration_ms
     _emit("test-end", nodeid, outcome, str(duration_ms))
-    _record("test-end", nodeid, outcome=outcome, duration_ms=duration_ms)
+    _record("test-end", nodeid, outcome=outcome, duration_ms=duration_ms, phase=getattr(report, "when", None))
     if outcome in ("failed", "error") and getattr(report, "longrepr", None) is not None:
         tail_b64 = _b64(_tail(str(report.longrepr)))
         _emit("test-fail-tail", nodeid, tail_b64)
@@ -256,6 +265,7 @@ def pytest_runtest_protocol(item, nextitem):
 def pytest_runtest_logstart(nodeid, location) -> None:
     # pytest-rerunfailures fires this once per attempt: the test starts over.
     _emitted_end.pop(nodeid, None)
+    _ended_ms.pop(nodeid, None)
     _emit("test-start", nodeid, f"{time.time():.3f}")
     _record("test-start", nodeid)
 
@@ -268,14 +278,14 @@ def pytest_runtest_logreport(report) -> None:
     rerun = report.outcome == "rerun"
     failed = report.failed or rerun
 
-    # If this attempt already ended, only surface an additional fail-tail when
-    # teardown itself blew up — useful for debugging fixture cleanup errors. We
-    # don't upgrade the outcome, unless the teardown failure is why the test is
-    # run again: an attempt that passed would not be.
+    # If this attempt already ended, a teardown that blows up decides it when its
+    # body passed or skipped: the test errored, as pytest's exit code says, and
+    # under --retries the attempt is run again for it. After a failed body the
+    # failure stands, and the teardown's text is only an additional tail.
     if nodeid in _emitted_end:
         if report.when == "teardown" and failed:
-            if rerun and _emitted_end[nodeid] not in ("failed", "error"):
-                _emit_end(nodeid, "error", report)
+            if _emitted_end[nodeid] not in ("failed", "error"):
+                _emit_end(nodeid, "error", report, earlier_ms=_ended_ms.get(nodeid, 0))
             elif report.longrepr is not None:
                 tail_b64 = _b64(_tail(str(report.longrepr)))
                 _emit("test-fail-tail", nodeid, tail_b64)

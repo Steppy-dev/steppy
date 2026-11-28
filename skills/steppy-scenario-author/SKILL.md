@@ -364,7 +364,7 @@ mask:
 - Selectors are used as written: no `{{var}}`, no `${VAR}`.
 - An empty mask, or an entry that is not text (`true`, `12`), fails `steppy validate` and `steppy generate`. A malformed selector fails at run time: the step's capture raises, and the failure screenshot is **not saved** (it fails closed; the test's output says why).
 
-**What a mask does not do:** it covers pixels only. Error messages, call logs, console lines and captured variables are not masked; neither are Playwright traces and videos (`steppy run` warns when you record one with a mask declared, and turns nothing off). A mask that matches nothing is not an error, so look at the captures, and mask by `data-testid`: the selector lint flags a brittle mask like any other selector. `page.screenshot(...)` in `custom` code is yours; `take_screenshot(...)` from the generated conftest is masked. The box's colour is the project's `screenshot.mask_color`.
+**What a mask does not do:** it covers pixels only. Error messages, call logs, console lines and captured variables are not masked; neither are Playwright traces and videos (`steppy run` warns when you record one with a mask declared, and turns nothing off). A mask that matches nothing is not an error: `steppy run` names one that matched nothing in any capture of a variant (at the end of the run, and in the report's warnings), but it cannot tell a mask that matched the wrong element, so look at the captures, and mask by `data-testid`: the selector lint flags a brittle mask like any other selector. `page.screenshot(...)` in `custom` code is yours; `take_screenshot(...)` from the generated conftest is masked. The box's colour is the project's `screenshot.mask_color`.
 
 ---
 

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from .event_bus import EventBus
+from .event_bus import EventBus, last_attempt_tails
 from .queue import ScenarioResult
 
 
@@ -55,6 +55,7 @@ def persist_failure_artifacts(
     orphans: dict[str, list[str]],
     log_roots: Optional[dict[str, Path]] = None,
     screenshots_dir: Optional[Path] = None,
+    retry_buses: Optional[list[EventBus]] = None,
 ) -> Optional[PersistedArtifacts]:
     """Copy per-scenario logs and write human-readable summaries.
 
@@ -90,12 +91,10 @@ def persist_failure_artifacts(
     except OSError:
         return None
 
-    # Build the fail-tail lookup once. Mirrors renderer._build_failure_rows.
-    snap = bus.snapshot()
-    tails_by_scenario: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for t in snap.tests:
-        if t.outcome in ("failed", "error", "worker_died") and t.fail_tail:
-            tails_by_scenario.setdefault((t.worker_id, t.scenario_slug), []).append((t.nodeid, t.fail_tail))
+    # Build the fail-tail lookup once, the same as renderer._build_failure_rows:
+    # one tail per test, its last attempt's (the retry passes' buses follow the
+    # main one), like the pytest log ``log_roots`` picks.
+    tails_by_scenario = last_attempt_tails([bus, *(retry_buses or [])])
 
     # Discover failure screenshots (the generated conftest writes here).
     failure_screenshots_dir = (screenshots_dir or project_root / "output" / "screenshots") / "_failures"
@@ -122,7 +121,7 @@ def persist_failure_artifacts(
             exit_code=r.exit_code,
             duration_s=r.duration_s,
             started_at=r.started_at,
-            tails=tails_by_scenario.get((r.worker_id, r.slug), []),
+            tails=tails_by_scenario.get(r.slug, []),
             screenshots=screenshots,
             orphan=False,
         )
@@ -148,7 +147,7 @@ def persist_failure_artifacts(
             exit_code=None,
             duration_s=None,
             started_at=None,
-            tails=tails_by_scenario.get((worker_id, slug), []),
+            tails=tails_by_scenario.get(slug, []),
             screenshots=screenshots,
             orphan=True,
         )

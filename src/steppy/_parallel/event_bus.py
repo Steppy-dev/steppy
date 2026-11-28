@@ -383,6 +383,30 @@ class EventBus:
         return kind
 
 
+#: Outcomes whose tail is a failure worth printing.
+_FAILING = ("failed", "error", "worker_died")
+
+
+def last_attempt_tails(buses) -> dict[str, list[tuple[str, str]]]:
+    """``{scenario: [(nodeid, tail)]}`` for the tests their last attempt left failing.
+
+    A retry pass runs on a bus of its own (a shared one would overwrite attempt 1's
+    records), and it runs a scenario's every test again. So a test's record on a
+    later bus replaces the one on an earlier bus: one log per test, the last
+    attempt's, whichever worker ran each pass. A test that passed in the end has
+    none, whatever an earlier attempt printed. ``buses`` are in attempt order.
+    """
+    last: dict[tuple[str, str], TestRecord] = {}
+    for bus in buses:
+        for test in bus.snapshot().tests:
+            last[(test.scenario_slug, test.nodeid)] = test
+    tails: dict[str, list[tuple[str, str]]] = {}
+    for (slug, nodeid), test in last.items():
+        if test.outcome in _FAILING and test.fail_tail:
+            tails.setdefault(slug, []).append((nodeid, test.fail_tail))
+    return tails
+
+
 class RawLogChannel:
     """Sink for non-event lines from worker stdout.
 

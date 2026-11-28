@@ -335,6 +335,18 @@
           "title": "Executor",
           "type": "string"
         },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
         "git": {
           "$ref": "#/$defs/BundleGit"
         },
@@ -344,6 +356,18 @@
         },
         "spec": {
           "$ref": "#/$defs/BundleSpec"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
         },
         "steppy_version": {
           "title": "Steppy Version",
@@ -460,6 +484,18 @@
           "default": null,
           "title": "Fail Tail B64"
         },
+        "failed_phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failed Phase"
+        },
         "failed_step": {
           "anyOf": [
             {
@@ -507,6 +543,18 @@
         "scenario": {
           "title": "Scenario",
           "type": "string"
+        },
+        "skipped_step": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped Step"
         }
       },
       "required": [

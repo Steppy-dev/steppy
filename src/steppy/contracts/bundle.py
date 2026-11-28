@@ -121,6 +121,13 @@ class BundleRun(_Wire):
 
     run_id: str
     created_at: str
+    #: When the run's tests started and when they were done, from the run's own
+    #: record: ISO 8601, UTC, to the millisecond (``2026-11-28T10:00:00.123Z``).
+    #: Their difference is the run's real duration, wall clock, which under
+    #: ``--workers N`` is not the sum of its tests'. ``None`` for a run recorded
+    #: before 0.10.1, and ``finished_at`` for one that never finished.
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
     steppy_version: str
     #: ``ci`` when a CI was detected (``GITHUB_ACTIONS``, ``GITLAB_CI`` or
     #: ``CI`` set), else ``local``; ``--executor`` overrides it. A plain ``str``.
@@ -169,6 +176,15 @@ class BundleTest(_Wire):
     #: ``None``, so a consumer that needs to tell the two apart should look for
     #: ``step-start`` records in ``events/``.
     failed_step: Optional[int] = None
+    #: The step a skipped test skipped itself in (``pytest.skip()`` inside a
+    #: step): it never ended, like a failing step, but nothing failed there.
+    #: ``None`` for a test that was not skipped, or skipped before its steps.
+    skipped_step: Optional[int] = None
+    #: Where a failed or errored test failed, when the run recorded it:
+    #: ``setup``, ``call`` (its steps) or ``teardown`` (a fixture's cleanup, after
+    #: its body passed or failed). A plain ``str``. ``None`` for a test that did
+    #: not fail, and for a run recorded before 0.10.1.
+    failed_phase: Optional[str] = None
 
 
 class BundleFile(_Wire):

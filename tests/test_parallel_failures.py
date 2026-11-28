@@ -212,3 +212,31 @@ def test_orphan_after_failed_result_does_not_overwrite(tmp_path):
     summary = (project_root / "output" / "failures" / "racy" / "summary.txt").read_text(encoding="utf-8")
     assert "FAILED (exit=1)" in summary
     assert "ORPHAN" not in summary
+
+
+def _failing_bus(worker: str, slug: str, text: str) -> EventBus:
+    nodeid = f"tests/e2e/test_{slug}.py::test_{slug}"
+    bus = EventBus()
+    bus.feed_line(worker, f"STEPPY-EVT::scenario-start::{slug}::{worker}::1.0")
+    bus.feed_line(worker, f"STEPPY-EVT::test-start::{nodeid}::1.0")
+    bus.feed_line(worker, f"STEPPY-EVT::test-end::{nodeid}::failed::100")
+    bus.feed_line(worker, f"STEPPY-EVT::test-fail-tail::{nodeid}::{base64.b64encode(text.encode()).decode()}")
+    return bus
+
+
+def test_a_retried_scenarios_summary_carries_its_last_attempts_log_once(tmp_path):
+    """The retry pass's bus holds the final attempt; the main bus only the first."""
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    tmp_dir = _make_tmp_dir(tmp_path)
+    persist_failure_artifacts(
+        project_root=project_root,
+        tmp_dir=tmp_dir,
+        bus=_failing_bus("w1", "broken", "E   ValueError: attempt 1"),
+        scenario_results=[ScenarioResult("broken", "w1", 1, 1.0, 0.0, 1.0)],
+        orphans={},
+        retry_buses=[_failing_bus("w1", "broken", "E   ValueError: attempt 2")],
+    )
+    summary = (project_root / "output" / "failures" / "broken" / "summary.txt").read_text(encoding="utf-8")
+    assert "attempt 2" in summary
+    assert "attempt 1" not in summary

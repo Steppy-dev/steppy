@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..contracts.bundle import BundleTest
+from ..masks import unmatched_mask_warnings
 
 #: Matches ``_steppy_events._FAIL_TAIL_LINES`` so a junit-sourced tail is the
 #: same size as an event-sourced one.
@@ -32,6 +33,9 @@ FAIL_TAIL_LINES = 15
 #: How a suite generated before 0.10 recorded a test retried in its process: the
 #: first attempt ended ``rerun``, and no later attempt's end was recorded.
 _UNRECORDED_RERUN = "rerun"
+
+#: The pytest phases a ``test-end`` names, since 0.10.1. Anything else is not one.
+_PHASES = ("setup", "call", "teardown")
 
 
 def _tail_b64(text: str, n: int = FAIL_TAIL_LINES) -> Optional[str]:
@@ -123,6 +127,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                     "open_step": None,
                     "earlier_tail_b64": None,
                     "rerun": False,
+                    "phase": None,
                 },
             )
             kind = event.get("kind")
@@ -132,6 +137,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 # how the coordinator classifies a pass-on-retry.
                 row["outcome"] = event.get("outcome")
                 row["duration_ms"] = event.get("duration_ms")
+                row["phase"] = event.get("phase")
                 row["rerun"] = row["rerun"] or row["outcome"] == _UNRECORDED_RERUN
             elif kind == "test-fail-tail" and event.get("phase") != "teardown":
                 row["fail_tail_b64"] = event.get("tail_b64")
@@ -144,6 +150,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 row["outcome"] = None
                 row["duration_ms"] = None
                 row["open_step"] = None
+                row["phase"] = None
             elif kind == "step-start":
                 row["open_step"] = event.get("step")
             elif kind == "step-end":
@@ -163,12 +170,18 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
         # pass, and we cannot say it failed on its own merits.
         outcome = row["outcome"] or "error"
         fail_tail_b64 = row["fail_tail_b64"]
+        skipped_step = None
+        failed_phase = row["phase"] if outcome in ("failed", "error") and row["phase"] in _PHASES else None
         if row["rerun"]:
             outcome = _UNRECORDED_RERUN
             failed_step = None
             unrecorded += 1
         else:
             failed_step = _failed_step(row, outcome, warnings)
+            if outcome == "skipped":
+                # `pytest.skip()` inside a step leaves it open: that step is where
+                # the test skipped itself, and no record was lost.
+                skipped_step = row["open_step"]
             if outcome in ("passed", "skipped"):
                 # It ended well on a retry: show the failure it recovered from.
                 fail_tail_b64 = fail_tail_b64 or row["earlier_tail_b64"]
@@ -183,6 +196,8 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 duration_ms=row["duration_ms"],
                 fail_tail_b64=fail_tail_b64,
                 failed_step=failed_step,
+                skipped_step=skipped_step,
+                failed_phase=failed_phase,
             )
         )
     if unrecorded:
@@ -190,6 +205,8 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
             f"{unrecorded} test(s) were retried, but the generated suite is too old to record how the "
             "retry ended — run `steppy generate`"
         )
+    # A mask that matched nothing masks nothing: the conftest records it per test.
+    warnings.extend(unmatched_mask_warnings(read_event_texts(events_dir)))
     return tests, warnings
 
 
@@ -204,9 +221,13 @@ def _failed_step(row: dict, outcome: str, warnings: list[str]) -> Optional[int]:
     * the test passed — every step closed, nothing failed;
     * the test failed in fixture teardown or between steps — every step closed
       too, so blaming the final one would point a reader at working code.
+
+    A skipped test leaves a step open when it skipped itself inside it
+    (``pytest.skip()``): that is ``skipped_step``, not a failure and not a lost
+    record.
     """
     open_step = row.get("open_step")
-    if open_step is None:
+    if open_step is None or outcome == "skipped":
         return None
     if outcome not in ("failed", "error"):
         # A passing test with an unclosed step means the emitter dropped a
@@ -249,7 +270,8 @@ class StepRecord:
     ``status`` is ``passed`` when the step closed, ``running`` when it opened and
     never did (which is the failing step, by the same rule as
     :func:`_failed_step`), and ``duration_ms`` is ``None`` in that case because
-    the end is genuinely unknown rather than zero.
+    the end is genuinely unknown rather than zero. ``skipped`` when the test
+    skipped itself inside the step, which then ends with the test.
     """
 
     __slots__ = ("step", "title", "action", "status", "started_at", "ended_at")
@@ -429,6 +451,13 @@ def steps_from_records(records) -> dict[str, list[TestAttempt]]:
         if kind == "test-end":
             attempt.outcome = event.get("outcome")
             attempt.duration_ms = event.get("duration_ms")
+            if attempt.outcome == "skipped":
+                # A test that skipped itself inside a step never ends that step;
+                # it ends here, as skipped, not as the step a failure stopped in.
+                for record in attempt.steps:
+                    if record.status == "running":
+                        record.status = "skipped"
+                        record.ended_at = _ts(event)
         elif kind == "step-start":
             step = event.get("step")
             if isinstance(step, int):

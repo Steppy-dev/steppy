@@ -12,6 +12,7 @@ from markdown_it import MarkdownIt
 from ._player_bundle import get_legacy_cursor_iife
 from ._templating import make_template_env
 from .captures import _has_captures, step_stem
+from .safe_paths import LinkGuard, output_boundary
 from .models import Scenario, Step, SteppyConfig
 from .parser import parse_scenario_file
 
@@ -265,6 +266,22 @@ def _cursor_has_complete_bboxes(cursor: Optional[dict]) -> bool:
     return bool(target.get("bbox"))
 
 
+def _capture_space(sidecar: Optional[dict]) -> Optional[dict]:
+    """The space a sidecar's boxes are drawn in: the image's own CSS size.
+
+    A viewport capture is the viewport, so its sidecar says nothing more. A
+    full-page one (``screenshot.full_page: true``) records ``capture_size``,
+    the whole page, because the cursor and the hotspot scale a box against
+    this size and the page is taller than the viewport it ran in.
+    """
+    if not sidecar:
+        return None
+    size = sidecar.get("capture_size")
+    if isinstance(size, dict) and size.get("width") and size.get("height"):
+        return size
+    return sidecar.get("viewport")
+
+
 def _filter_type_multi_for_frame(
     behavior: Optional[dict],
     viewport: Optional[dict],
@@ -328,6 +345,13 @@ class GuideAssembler:
         which is shared with the generator and build assembler.
         """
         self.config = config
+
+        # Links under output/ that lead outside it are skipped (an unpacked bundle
+        # used as a project may hold some): one guard per screenshots root, each
+        # link reported once, in ``link_warnings`` and through ``warn`` when set.
+        self.project_root = Path(project_root) if project_root is not None else None
+        self.warn: Optional[Callable[[str], None]] = None
+        self._link_guards: dict[str, LinkGuard] = {}
 
         # Memo for resolve_capture_segments. Instance-scoped, and positive
         # answers only — see resolve_capture_segments / clear_capture_cache.
@@ -422,9 +446,13 @@ class GuideAssembler:
             # is the only signal: anything named like a configured locale is a
             # locale dir, not a layout.
             not_layouts = set(self.config.locales or ())
-        if not base.is_dir():
+        if not base.is_dir() or not self._allows(base, screenshots_dir):
             return []
-        return sorted(child.name for child in base.iterdir() if child.name not in not_layouts and _has_captures(child))
+        return sorted(
+            child.name
+            for child in base.iterdir()
+            if child.name not in not_layouts and self._captures_in(child, screenshots_dir)
+        )
 
     def resolve_capture_segments(
         self,
@@ -486,11 +514,11 @@ class GuideAssembler:
             return cached
 
         base = screenshots_dir / scenario_slug
-        if locale and layout and _has_captures(base / locale / layout):
+        if locale and layout and self._captures_in(base / locale / layout, screenshots_dir):
             segments = (locale, layout)
-        elif locale and _has_captures(base / locale):
+        elif locale and self._captures_in(base / locale, screenshots_dir):
             segments = (locale, None)
-        elif layout and _has_captures(base / layout):
+        elif layout and self._captures_in(base / layout, screenshots_dir):
             segments = (None, layout)
         else:
             # Flat/legacy, or nothing captured yet. Deliberately not memoized —
@@ -499,6 +527,30 @@ class GuideAssembler:
 
         self._scenario_dir_cache[cache_key] = segments
         return segments
+
+    @property
+    def link_warnings(self) -> list[str]:
+        """Every link skipped so far, one message each."""
+        return [message for guard in self._link_guards.values() for message in guard.warnings]
+
+    def _allows(self, path: Path, screenshots_dir: Path) -> bool:
+        """Whether *path* may be read: no link takes it outside ``output/``."""
+        key = str(screenshots_dir)
+        guard = self._link_guards.get(key)
+        if guard is None:
+            project_root = self.project_root or Path.cwd()
+            root, label = output_boundary(screenshots_dir, project_root)
+            guard = LinkGuard(root, label=label, project_root=project_root, warn=self._warn_link)
+            self._link_guards[key] = guard
+        return guard.allows(path)
+
+    def _warn_link(self, message: str) -> None:
+        if self.warn is not None:
+            self.warn(message)
+
+    def _captures_in(self, directory: Path, screenshots_dir: Path) -> bool:
+        """:func:`_has_captures`, for a directory no link takes outside ``output/``."""
+        return self._allows(directory, screenshots_dir) and _has_captures(directory)
 
     def clear_capture_cache(self) -> None:
         """Forget memoized capture-directory resolutions.
@@ -549,7 +601,7 @@ class GuideAssembler:
         screenshot_dir = self._resolve_scenario_dir(scenario_slug, screenshots_dir, locale, layout)
         screenshot_path = screenshot_dir / f"{step_stem(step_index)}.png"
 
-        if screenshot_path.exists():
+        if screenshot_path.exists() and self._allows(screenshot_path, screenshots_dir):
             return screenshot_path
         return None
 
@@ -570,7 +622,7 @@ class GuideAssembler:
         """
         stem = step_stem(step_index, frame)
         path = self._resolve_scenario_dir(scenario_slug, screenshots_dir, locale, layout) / f"{stem}.json"
-        if not path.exists():
+        if not path.exists() or not self._allows(path, screenshots_dir):
             return None
         try:
             return json.loads(path.read_text(encoding="utf-8"))
@@ -589,7 +641,7 @@ class GuideAssembler:
         """Return the PNG path for a (step, frame) pair if it exists."""
         stem = step_stem(step_index, frame)
         p = self._resolve_scenario_dir(scenario_slug, screenshots_dir, locale, layout) / f"{stem}.png"
-        return p if p.exists() else None
+        return p if p.exists() and self._allows(p, screenshots_dir) else None
 
     def prepare_guide_steps(
         self,
@@ -691,7 +743,7 @@ class GuideAssembler:
                     layout=layout,
                 )
                 cursor_behavior = _compute_cursor_behavior(filtered_step, sidecar)
-                viewport = (sidecar or {}).get("viewport")
+                viewport = _capture_space(sidecar)
                 if len(frame_keys) > 1:
                     cursor_behavior = _filter_type_multi_for_frame(cursor_behavior, viewport, already_animated)
                 frames.append(

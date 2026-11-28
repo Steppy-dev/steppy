@@ -506,6 +506,54 @@ def test_a_lost_step_end_on_a_passing_test_warns_instead_of_lying(project: Path)
     assert any("still open" in w for w in result.warnings), result.warnings
 
 
+_SKIPPED_IN_STEP_2 = [
+    _event("test-start"),
+    _event("step-start", step=1, title="a", action="click", ts=1.0),
+    _event("step-end", step=1, ts=1.5),
+    _event("step-start", step=2, title="Only in Dutch", action="custom", ts=2.0),
+    _event("test-end", outcome="skipped", duration_ms=10, ts=2.25),
+]
+
+
+def test_a_skip_inside_a_step_is_where_the_test_skipped_and_no_lost_record(project: Path):
+    """`pytest.skip()` inside a step never reaches the step's end: not a lost record."""
+    _rewrite_events(project, _SKIPPED_IN_STEP_2)
+    result = create_bundle(project_root=project, fmt="gz").manifest
+    test = _only_test(result)
+    assert (test.outcome, test.failed_step, test.skipped_step) == ("skipped", None, 2)
+    assert not [w for w in result.warnings if "still open" in w or "lost" in w], result.warnings
+
+
+def test_a_skip_inside_a_step_closes_that_step_as_skipped():
+    from steppy.bundle.results import steps_from_records
+
+    (attempt,) = steps_from_records(_SKIPPED_IN_STEP_2)[NODEID]
+    assert [(r["step"], r["status"], r["duration_ms"]) for r in attempt.offsets()] == [
+        (1, "passed", 500),
+        (2, "skipped", 250),
+    ]
+    assert attempt.failed_step is None
+
+
+def test_a_test_skipped_before_its_steps_has_no_skipped_step(project: Path):
+    _rewrite_events(project, [_event("test-start"), _event("test-end", outcome="skipped", duration_ms=0)])
+    test = _only_test(create_bundle(project_root=project, fmt="gz").manifest)
+    assert (test.outcome, test.skipped_step) == ("skipped", None)
+
+
+def test_a_failing_test_has_no_skipped_step(project: Path):
+    _rewrite_events(
+        project,
+        [
+            _event("test-start"),
+            _event("step-start", step=3, title="c", action="click"),
+            _event("test-end", outcome="failed", duration_ms=10),
+        ],
+    )
+    test = _only_test(create_bundle(project_root=project, fmt="gz").manifest)
+    assert (test.failed_step, test.skipped_step) == (3, None)
+
+
 def test_every_test_row_carries_a_scenario(project: Path):
     """``BundleTest.scenario`` is required by the contract, because a Steppy test
     belongs to a scenario by construction. Emitting null makes a consumer reject

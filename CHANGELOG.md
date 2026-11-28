@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+**After upgrading, run `steppy generate`.** Most of this release is in the
+generated `conftest.py` and `_steppy_events.py`, which an upgrade does not
+touch: until they are regenerated, `steppy run` says so (below), and full-page
+captures, `highlight: false`, the teardown and skip fixes and the unmatched-mask
+warning do not apply. A project with its own `templates/conftest.py.j2` brings
+it up to date with the bundled template.
+
 ### Added
 - **`steppy run` and `steppy rerun` say when the generated suite is older than
   the installed Steppy needs**: one warning, "run `steppy generate`", and the
@@ -1512,7 +1521,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Steppy-dev/steppy/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/Steppy-dev/steppy/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Steppy-dev/steppy/compare/v0.9.0...v0.9.1

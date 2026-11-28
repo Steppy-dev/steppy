@@ -6,6 +6,7 @@ import base64
 import io
 from pathlib import Path
 
+import pytest
 from rich.console import Console
 
 from steppy._parallel.event_bus import EventBus
@@ -362,6 +363,46 @@ def test_summary_harvests_tails_from_retry_buses():
         retry_buses=[retry_bus],
     )
     assert "still broken" in buf.getvalue()
+
+
+def _retried_summary(first_worker: str, retry_worker: str) -> str:
+    """A scenario that failed, then failed again on a retry pass run by *retry_worker*."""
+    console, buf = _capture_console()
+    nodeid = "tests/e2e/test_broken.py::test_broken[default-desktop]"
+    render_summary(
+        console=console,
+        bus=_failed_bus(first_worker, "broken", nodeid, "ValueError: attempt 1 broke"),
+        scenario_results=[ScenarioResult("broken", retry_worker, 1, 1.0, 0.0, 1.0)],
+        orphans={},
+        tmp_dir=Path("/tmp/run"),
+        verdict=_Verdict(failed=["broken"]),
+        retry_buses=[_failed_bus(retry_worker, "broken", nodeid, "ValueError: attempt 2 broke")],
+    )
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("first_worker", ["w1", "w2"])
+def test_a_test_retried_by_any_worker_prints_its_last_attempts_log_once(first_worker):
+    """Keyed by worker, a retry on the same worker printed both attempts' logs (×2)
+    and a retry on another one printed its first attempt's."""
+    out = _retried_summary(first_worker, "w1")
+    failures = out[out.index("Failures") :]
+    assert failures.count("test_broken[default-desktop]") == 1
+    assert "attempt 2 broke" in failures
+    assert "attempt 1 broke" not in out
+
+
+def test_a_test_that_passed_on_the_retry_has_no_log_beside_one_that_did_not():
+    from steppy._parallel.event_bus import last_attempt_tails
+
+    first = _failed_bus("w1", "mixed", "t::test_a", "ValueError: a broke")
+    first.feed_line("w1", "STEPPY-EVT::test-start::t::test_b::1.0")
+    first.feed_line("w1", "STEPPY-EVT::test-end::t::test_b::failed::100")
+    first.feed_line("w1", f"STEPPY-EVT::test-fail-tail::t::test_b::{base64.b64encode(b'b broke').decode()}")
+    retry = _failed_bus("w2", "mixed", "t::test_b", "ValueError: b broke again")
+    retry.feed_line("w2", "STEPPY-EVT::test-start::t::test_a::1.0")
+    retry.feed_line("w2", "STEPPY-EVT::test-end::t::test_a::passed::100")
+    assert last_attempt_tails([first, retry]) == {"mixed": [("t::test_b", "ValueError: b broke again")]}
 
 
 # ── Values printed through Rich markup ──────────────────────────────────────

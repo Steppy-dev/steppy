@@ -28,6 +28,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   fails on every attempt no longer reads "Passed on retry". The run records the
   phase each test ended in, and the contracts gain `tests[].failed_phase` and
   `variants[].failed_phase` (`setup`, `call` or `teardown`; additive).
+- **After a retry pass, the parallel summary prints one log per failing test,
+  its last attempt's.** It could print a test's log twice ("×2" for one test)
+  or only the first attempt's, depending on which worker ran each pass. The
+  `summary.txt` under `output/failures/<scenario>/` carried the first
+  attempt's text; it now carries the last one's too.
 
 ## [0.10.0] - 2026-11-28
 

@@ -129,6 +129,7 @@ def _finalize_run(
         orphans=orphans,
         log_roots=log_roots_by_slug(all_passes) if retry_passes else None,
         screenshots_dir=screenshots_dir,
+        retry_buses=[p.bus for p in (retry_passes or []) if p.bus is not None],
     )
 
     # Parallel workers never populate .pytest_cache themselves; without this,

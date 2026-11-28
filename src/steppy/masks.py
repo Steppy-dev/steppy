@@ -20,7 +20,10 @@ This module is the one home for three things:
 
 A mask that is silently wrong is a leak, so everything doubtful is an error here
 rather than a guess. What this module cannot know is whether a well-formed
-selector matches anything: that shows at run time, as with ``screenshot.mask``.
+selector matches anything: that shows at run time. The generated conftest counts
+it at each masked capture and records, per test, the masks that matched nothing
+(a ``mask-unmatched`` event); :func:`unmatched_mask_warnings` is the one reading
+of those records, for the end of ``steppy run``, the manifest and the report.
 
 Stdlib-only leaf: it imports nothing from ``steppy``, so ``models.py`` can import
 it on the eager CLI path (like ``assertions``, ``durations`` and ``exclusive``).
@@ -30,6 +33,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Iterable, Optional
 
 __all__ = [
@@ -39,6 +43,8 @@ __all__ = [
     "normalize_masks",
     "quote_front_matter",
     "quote_items",
+    "read_event_texts",
+    "unmatched_mask_warnings",
 ]
 
 
@@ -234,3 +240,64 @@ def inline_yaml(raw: str) -> Optional[str]:
     if raw.startswith("{") or _RESOLVABLE.fullmatch(raw):
         return raw
     return None
+
+
+# ── Masks that matched nothing ───────────────────────────────────────────────
+
+
+def read_event_texts(events_dir: Path) -> list[tuple[str, str]]:
+    """``(file name, text)`` of a run's event records, sorted; links are not read.
+
+    The same files ``bundle.results`` reads, without importing the bundler.
+    """
+    try:
+        paths = sorted(p for p in Path(events_dir).glob("*.jsonl") if p.is_file() and not p.is_symlink())
+    except OSError:
+        return []
+    texts = []
+    for path in paths:
+        try:
+            texts.append((path.name, path.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return texts
+
+
+def unmatched_mask_warnings(texts: Iterable[tuple[str, str]]) -> list[str]:
+    """One warning per variant whose masks matched nothing in any of its captures.
+
+    Read from the ``mask-unmatched`` events the generated conftest writes, one per
+    test and attempt; a test retried in its process (``--retries``) starts over at
+    each ``test-start``, so its last attempt is what counts, as for its outcome.
+    Malformed lines are skipped: this only feeds a warning.
+    """
+    unmatched: dict[str, tuple[Optional[str], Optional[str], Optional[str], list[str]]] = {}
+    for _label, text in texts:
+        for line in (text or "").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or not isinstance(event.get("nodeid"), str):
+                continue
+            nodeid = event["nodeid"]
+            if event.get("kind") == "test-start":
+                unmatched.pop(nodeid, None)
+            elif event.get("kind") == "mask-unmatched":
+                selectors = [s for s in event.get("selectors") or () if isinstance(s, str)]
+                if selectors:
+                    where = tuple(
+                        v if isinstance(v, str) else None
+                        for v in (event.get(k) for k in ("scenario", "locale", "layout"))
+                    )
+                    unmatched[nodeid] = (*where, selectors)
+    return [_unmatched_warning(nodeid, *row) for nodeid, row in unmatched.items()]
+
+
+def _unmatched_warning(nodeid: str, scenario, locale, layout, selectors: list[str]) -> str:
+    named = ", ".join(repr(s) for s in selectors)
+    dimensions = ", ".join(d for d in (locale, layout) if d)
+    where = f"{scenario or nodeid}{f' ({dimensions})' if dimensions else ''}"
+    if len(selectors) == 1:
+        return f"mask {named} matched nothing in any capture of {where}: it masked nothing"
+    return f"masks {named} matched nothing in any capture of {where}: they masked nothing"

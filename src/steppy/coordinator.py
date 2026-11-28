@@ -166,6 +166,11 @@ def _finalize_run(
         bus=bus,
         console=console,
     )
+    if run_id is not None:
+        # The workers' records, the retry passes' last: what matched nothing.
+        from .cli import warn_unmatched_masks
+
+        warn_unmatched_masks(Path(project_root) / "output" / EVENTS_SUBDIR / run_id, console)
     return results, orphans, verdict
 
 

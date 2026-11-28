@@ -1601,6 +1601,7 @@ def pytest_runtest_setup(item):
     the report shows its failure text. The parallel retry pass is a new process:
     it starts over, as its events, JUnit and captures do.
     """
+    _MASK_MATCHES.clear()  # An attempt's masks are counted from its own captures.
     if item.nodeid not in _EARLIER_ARTIFACTS_CLEARED:
         _EARLIER_ARTIFACTS_CLEARED.add(item.nodeid)
         _clear_failure_images(item)
@@ -1655,6 +1656,9 @@ def pytest_runtest_makereport(item, call):
     """
     outcome = yield
     rep = outcome.get_result()
+    if rep.when == "teardown":
+        # Every capture of the attempt is taken, its failure capture included.
+        _record_unmatched_masks(item.nodeid)
     if rep.when == "call":
         item._steppy_call_failed = rep.failed
     if rep.when == "setup" and rep.failed:
@@ -2250,8 +2254,49 @@ def _screenshot_mask_kwargs(page: Page, masks=None) -> dict:
     selectors = list(dict.fromkeys([*project, *(_STEP_MASK if masks is None else masks)]))
     if not selectors:
         return {}
+    # A step capture says which of its masks matched; the failure capture, whose
+    # masks are every step's at once, can only say which did.
+    _count_mask_matches(page, selectors, misses=masks is None)
     color = settings.get("mask_color", "#000000")
     return {"mask": [page.locator(sel) for sel in selectors], "mask_color": color}
+
+
+# Whether each mask of the running test matched an element in one of its
+# masked captures (spec I7). A mask that matches nothing masks nothing, and
+# says nothing: the end of `steppy run`, the manifest and the report do. Only
+# counted inside `steppy run`, whose records are read, and only when a mask is
+# declared; a mask stops being counted once it has matched.
+_MASK_MATCHES: dict = {}
+
+
+def _count_mask_matches(page: Page, selectors, misses: bool = True) -> None:
+    """Note which masks match an element now. Never raises, never fails a capture."""
+    if not os.environ.get("STEPPY_EVENTS_DIR"):
+        return
+    for selector in selectors:
+        if _MASK_MATCHES.get(selector):
+            continue
+        try:
+            found = page.locator(selector).count() > 0
+        except Exception:
+            # Not known is not "nothing": the capture itself says what is wrong.
+            found = True
+        if found or misses:
+            _MASK_MATCHES[selector] = found
+
+
+def _record_unmatched_masks(nodeid) -> None:
+    """Write down the test's masks that matched nothing, and start over. Never raises."""
+    unmatched = [selector for selector, found in _MASK_MATCHES.items() if not found]
+    _MASK_MATCHES.clear()
+    if not unmatched:
+        return
+    try:
+        from _steppy_events import _record
+
+        _record("mask-unmatched", nodeid, selectors=unmatched)
+    except Exception:
+        pass
 
 
 def _full_page_kwargs() -> dict:

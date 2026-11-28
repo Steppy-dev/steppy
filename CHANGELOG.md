@@ -15,6 +15,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   number is part of the template's text, so a project's own
   `templates/conftest.py.j2` keeps the number of the template it was copied
   from, and the warning names it.
+- **A mask that matched nothing is named.** A selector with a typo masked
+  nothing, and nothing said so. The generated conftest now counts each mask's
+  matches at each masked capture of a test, and a mask that never matched in a
+  variant is one warning at the end of `steppy run` (both paths), in the
+  manifest's warnings and in the report's. Counted only when a mask is
+  declared, once per mask until it matches; it never fails a test or a
+  capture. The failure screenshot, which takes every step's masks at once, can
+  only show that a mask matched.
 
 ### Changed
 - **`steppy guide` and `steppy build` skip a symlink or a junction under

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..contracts.bundle import BundleTest
+from ..masks import unmatched_mask_warnings
 
 #: Matches ``_steppy_events._FAIL_TAIL_LINES`` so a junit-sourced tail is the
 #: same size as an event-sourced one.
@@ -204,6 +205,8 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
             f"{unrecorded} test(s) were retried, but the generated suite is too old to record how the "
             "retry ended — run `steppy generate`"
         )
+    # A mask that matched nothing masks nothing: the conftest records it per test.
+    warnings.extend(unmatched_mask_warnings(read_event_texts(events_dir)))
     return tests, warnings
 
 

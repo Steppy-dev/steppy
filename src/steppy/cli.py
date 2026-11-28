@@ -46,6 +46,7 @@ from .parser import (
 )
 from .generator import SteppyGenerator
 from .generation import stale_message as _stale_conftest_message
+from .masks import read_event_texts, unmatched_mask_warnings
 from .runmeta import bundle_dirs, new_run_id, prune_recorded_runs, write_run_sidecar
 
 # NOTE: `.guide` (jinja2 + markdown_it) and `.auth` (httpx + playwright) are
@@ -870,6 +871,16 @@ def _warn_stale_conftest(tests_dir: Path) -> None:
         console.print(f"[yellow]WARNING[/yellow] {escape(message)}", soft_wrap=True)
 
 
+def warn_unmatched_masks(events_dir: Path, out=None) -> None:
+    """Name, at the end of a run, the masks that matched nothing in a variant.
+
+    One line per variant, from the run's own records. Never fails the run: a
+    record that cannot be read gives no warning.
+    """
+    for message in unmatched_mask_warnings(read_event_texts(events_dir)):
+        (out or console).print(f"[yellow]WARNING[/yellow] {escape(message)}", soft_wrap=True)
+
+
 def _warn_unmasked_recordings(
     trace_mode: str,
     video_mode: str,
@@ -1419,6 +1430,8 @@ def run(
         # and never masks pytest's exit code.
         if coverage and run_id:
             _merge_coverage_after_run(run_id, console)
+
+        warn_unmatched_masks(events_dir)
 
         # Exit with pytest's exit code — after the upload, which never changes
         # it unless --require-upload says so.

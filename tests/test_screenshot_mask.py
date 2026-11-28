@@ -6,6 +6,7 @@ captured guides. No masks configured → no mask kwargs (byte-identical output).
 The masks of a scenario and of a step are in ``tests/test_masks.py``.
 """
 
+import os
 from pathlib import Path
 
 from steppy.models import ScreenshotConfig
@@ -45,9 +46,9 @@ def _load_helper(config: dict, step_mask=()):
     text = _CONFTEST.read_text(encoding="utf-8")
     start = text.index("def _screenshot_mask_kwargs(")
     end = text.index("def take_screenshot(", start)
-    # The slice also holds the helpers beside it (the full-page ones), which
-    # annotate with Path.
-    ns = {"CONFIG": config, "Page": object, "_STEP_MASK": list(step_mask), "Path": Path}
+    # The slice also holds the helpers beside it (the mask-match counter, the
+    # full-page ones), which read the environment and annotate with Path.
+    ns = {"CONFIG": config, "Page": object, "_STEP_MASK": list(step_mask), "os": os, "Path": Path}
     exec(compile(text[start:end], "<mask>", "exec"), ns)
     return ns["_screenshot_mask_kwargs"]
 

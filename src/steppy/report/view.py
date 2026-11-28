@@ -110,6 +110,17 @@ def kind_of(variant: Optional[ReportVariant]) -> str:
     return "s" if variant.outcome == "skipped" else "p"
 
 
+def _outside_steps(variant: ReportVariant) -> Optional[str]:
+    """``setup`` or ``teardown`` when a variant failed outside its steps, else ``None``.
+
+    A failure in its steps has a step to name, and a run recorded before 0.10.1
+    names no phase at all.
+    """
+    if variant.failed_step is None and variant.failed_phase in ("setup", "teardown"):
+        return variant.failed_phase
+    return None
+
+
 def worst_of(kinds: Iterable[str]) -> str:
     """The worst of some kinds; ``n`` when there are none."""
     return min(kinds, key=WORST.index, default="n")
@@ -334,6 +345,8 @@ class VariantView:
     #: The step a skipped variant skipped itself in (``pytest.skip()``).
     skipped_step: Optional[int] = None
     skipped_step_title: str = ""
+    #: ``setup`` or ``teardown`` when a failing variant failed outside its steps.
+    failed_phase: Optional[str] = None
     failure_shot: Optional[ShotView] = None
     fail_tail: str = ""
     flaky_note: str = ""
@@ -509,6 +522,7 @@ class _Builder:
             failed_step_title=step_title(variant.failed_step_title),
             skipped_step=variant.skipped_step if kind == "s" else None,
             skipped_step_title=step_title(variant.skipped_step_title) if kind == "s" else "",
+            failed_phase=_outside_steps(variant) if kind == "f" else None,
             failure_shot=self.shot(self.failure_url(variant), failing_step, "Page at the moment of failure")
             if kind == "f"
             else None,
@@ -706,7 +720,10 @@ def _row_where(m: RunModel, scenario: _Scenario) -> str:
         variant = scenario.at(None, None)
         kind = kind_of(variant)
         if kind == "f" and variant is not None:
-            return f"Failed at step {variant.failed_step}" if variant.failed_step else status_word(variant.outcome)
+            if variant.failed_step:
+                return f"Failed at step {variant.failed_step}"
+            phase = _outside_steps(variant)
+            return f"Failed in {phase}" if phase else status_word(variant.outcome)
         if kind == "s" and variant is not None and variant.skipped_step:
             return f"Skipped at step {variant.skipped_step}"
         return "Passed on retry" if kind == "k" else ""
@@ -789,6 +806,8 @@ def _cause(b: _Builder, cause: ReportFailureCause) -> CauseView:
     parts = [f"Hits {hits}"]
     if step:
         parts.append(f"failing at step {step}, {title}" if title else f"failing at step {step}")
+    elif first is not None and _outside_steps(first):
+        parts.append(f"failing in {_outside_steps(first)}")
     shots = []
     for ref in refs:
         url = b.failure_url(m.variant(ref))
@@ -812,6 +831,8 @@ def _cause_group(b: _Builder, slug: str, layouts: list[str], locales: list[str],
     if m.flat:
         variant = m.variant(refs[0]) if refs else None
         where = f" · at step {variant.failed_step}" if variant and variant.failed_step else ""
+        if variant and not variant.failed_step and _outside_steps(variant):
+            where = f" · in {_outside_steps(variant)}"
         count = counted("scenario", 1)
     else:
         parts = [join_list(layouts), locale_share(locales, m.locale_names) if locales else ""]

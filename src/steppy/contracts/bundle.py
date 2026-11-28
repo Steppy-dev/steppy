@@ -173,6 +173,11 @@ class BundleTest(_Wire):
     #: step): it never ended, like a failing step, but nothing failed there.
     #: ``None`` for a test that was not skipped, or skipped before its steps.
     skipped_step: Optional[int] = None
+    #: Where a failed or errored test failed, when the run recorded it:
+    #: ``setup``, ``call`` (its steps) or ``teardown`` (a fixture's cleanup, after
+    #: its body passed or failed). A plain ``str``. ``None`` for a test that did
+    #: not fail, and for a run recorded before 0.10.1.
+    failed_phase: Optional[str] = None
 
 
 class BundleFile(_Wire):

@@ -21,6 +21,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   skipped, and the report says "Skipped at step N". The bundle contract gains
   `tests[].skipped_step`, and the report contract `variants[].skipped_step`
   and `skipped_step_title` (additive: `steppy_bundle: 1`, `steppy_report: 1`).
+- **A teardown that fails after a passed body is the test's error**, as
+  pytest's exit code already said: in the run's records, the manifest, the
+  report ("Failed in teardown", with the teardown's log) and the parallel
+  summary, which listed the test as passed. Under `--retries`, a teardown that
+  fails on every attempt no longer reads "Passed on retry". The run records the
+  phase each test ended in, and the contracts gain `tests[].failed_phase` and
+  `variants[].failed_phase` (`setup`, `call` or `teardown`; additive).
 
 ## [0.10.0] - 2026-11-28
 

@@ -866,6 +866,18 @@
           "title": "Fail Tail",
           "type": "string"
         },
+        "failed_phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failed Phase"
+        },
         "failed_step": {
           "anyOf": [
             {

@@ -193,6 +193,8 @@ class ReportVariant(_Wire):
     #: ``manifest.tests[].skipped_step``: the step a skipped test skipped itself in.
     skipped_step: Optional[int] = None
     skipped_step_title: str = ""
+    #: ``manifest.tests[].failed_phase``: ``setup``, ``call`` or ``teardown``.
+    failed_phase: Optional[str] = None
     #: 8-hex group id from ``_parallel/fingerprint``, joining this to a cause.
     fingerprint: Optional[str] = None
     #: Decoded tail, at most 15 lines (``results.FAIL_TAIL_LINES``).

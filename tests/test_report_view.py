@@ -281,6 +281,34 @@ def test_a_test_that_skipped_itself_in_a_step_says_where():
     assert variant.stopped_at is None
 
 
+@pytest.mark.parametrize("phase", ["teardown", "setup"])
+def test_a_test_that_failed_outside_its_steps_says_where(phase):
+    run = _run(spec=BundleSpec())
+    test = _test("a", None, None, "error", failed_phase=phase, tail="E   RuntimeError: boom")
+    view = _view(test, run=run)
+    assert view.matrix.rows[0].where == f"Failed in {phase}"
+    variant = view.scenarios[0].variants[0]
+    assert (variant.kind, variant.failed_phase) == ("f", phase)
+    (cause,) = view.causes
+    assert cause.line.startswith(f"Hits 1 scenario · failing in {phase}")
+
+
+def test_a_failure_in_the_steps_names_its_step_not_its_phase():
+    test = _test("a", None, None, "failed", failed_step=3, failed_phase="call")
+    view = _view(test, run=_run(spec=BundleSpec()))
+    assert view.matrix.rows[0].where == "Failed at step 3"
+    assert view.scenarios[0].variants[0].failed_phase is None
+
+
+def test_a_teardown_that_failed_on_every_retry_is_no_flake():
+    nodeid = "tests/e2e/test_a.py::test_flow"
+    test = _test("a", None, None, "error", nodeid=nodeid, failed_phase="teardown")
+    view = _view(test, run=_run(spec=BundleSpec()), attempts=_retry(nodeid, "error", "error"))
+    variant = view.scenarios[0].variants[0]
+    assert (variant.kind, variant.status_word) == ("f", "Error")
+    assert variant.flaky_note == ""
+
+
 def test_a_variant_without_the_runs_layout_keeps_a_column_and_is_never_lost():
     """One scenario declares ``layouts:`` and another does not: the second one's failure
     must show, not read "Not run" in every column."""

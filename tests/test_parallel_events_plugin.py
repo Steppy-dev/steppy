@@ -170,11 +170,10 @@ def test_setup_then_call_only_emits_once(plugin, capsys):
     assert "::passed::" in test_ends[0]
 
 
-def test_teardown_failure_after_passed_call_adds_fail_tail(plugin, capsys):
-    """Teardown blowing up after a passed call shouldn't change the
-    test's outcome (the test itself passed), but the fixture failure
-    should surface as an additional ``test-fail-tail`` so the user can
-    debug it."""
+def test_teardown_failure_after_passed_call_is_the_tests_error(plugin, capsys):
+    """Teardown blowing up after a passed call is how the test ended: pytest exits
+    1 for it, so the test errored. It ends again, ``error``, with the teardown's
+    tail and the whole time it took."""
     nodeid = "t::test_pass_teardown_fail"
     plugin.pytest_runtest_logreport(
         SimpleNamespace(
@@ -200,9 +199,30 @@ def test_teardown_failure_after_passed_call_adds_fail_tail(plugin, capsys):
     )
     lines = _evt_lines(capsys)
     assert lines[0] == f"STEPPY-EVT::test-end::{nodeid}::passed::100"
-    # No duplicate test-end — only the fail-tail for the teardown failure.
-    assert sum(1 for line in lines if "::test-end::" in line) == 1
-    assert lines[-1].startswith(f"STEPPY-EVT::test-fail-tail::{nodeid}::")
+    assert lines[1] == f"STEPPY-EVT::test-end::{nodeid}::error::150"
+    assert lines[2].startswith(f"STEPPY-EVT::test-fail-tail::{nodeid}::")
+    assert base64.b64decode(lines[2].rsplit("::", 1)[1]).decode() == "cleanup blew up"
+    assert len(lines) == 3
+
+
+def test_teardown_failure_after_a_failed_call_keeps_the_failure(plugin, capsys):
+    """The body's failure is the test's; the cleanup's text only follows it."""
+    nodeid = "t::test_fail_teardown_fail"
+    for when, duration, text in (("call", 0.1, "body broke"), ("teardown", 0.05, "cleanup blew up")):
+        plugin.pytest_runtest_logreport(
+            SimpleNamespace(
+                nodeid=nodeid,
+                when=when,
+                outcome="failed",
+                failed=True,
+                skipped=False,
+                duration=duration,
+                longrepr=text,
+            )
+        )
+    lines = _evt_lines(capsys)
+    assert [line for line in lines if "::test-end::" in line] == [f"STEPPY-EVT::test-end::{nodeid}::failed::100"]
+    assert len(lines) == 3  # the body's tail, then the cleanup's
 
 
 def test_session_end_emits_timestamp(plugin, capsys):

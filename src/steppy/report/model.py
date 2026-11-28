@@ -241,6 +241,7 @@ def build_model(
                     failed_step_title=_step_title(steps, test.failed_step),
                     skipped_step=test.skipped_step,
                     skipped_step_title=_step_title(steps, test.skipped_step),
+                    failed_phase=test.failed_phase,
                     fingerprint=prints.get(test.nodeid),
                     fail_tail=_decode_tail(test),
                     steps=steps,

@@ -460,6 +460,18 @@
           "default": null,
           "title": "Fail Tail B64"
         },
+        "failed_phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failed Phase"
+        },
         "failed_step": {
           "anyOf": [
             {

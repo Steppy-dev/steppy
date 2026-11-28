@@ -67,6 +67,10 @@
        lstrip_blocks only strips before one, so a tag at end of line leaves the next
        line's indentation in the middle of a sentence. #}
     <span>Failed at step {{ v.failed_step }}{%- if v.failed_step_title %}, {{ v.failed_step_title }}{% endif %}.</span>
+    {% elif v.failed_phase == 'teardown' %}
+    <span>Failed in teardown: its steps ended, then a fixture's cleanup failed.</span>
+    {% elif v.failed_phase == 'setup' %}
+    <span>Failed in setup, before its first step.</span>
     {% elif v.stopped_at is none %}
     <span>No step was in flight when this test died: it failed in fixture setup or teardown, or between
     steps. Blaming the last step reached would point at working code.</span>

@@ -33,6 +33,9 @@ FAIL_TAIL_LINES = 15
 #: first attempt ended ``rerun``, and no later attempt's end was recorded.
 _UNRECORDED_RERUN = "rerun"
 
+#: The pytest phases a ``test-end`` names, since 0.10.1. Anything else is not one.
+_PHASES = ("setup", "call", "teardown")
+
 
 def _tail_b64(text: str, n: int = FAIL_TAIL_LINES) -> Optional[str]:
     if not text:
@@ -123,6 +126,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                     "open_step": None,
                     "earlier_tail_b64": None,
                     "rerun": False,
+                    "phase": None,
                 },
             )
             kind = event.get("kind")
@@ -132,6 +136,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 # how the coordinator classifies a pass-on-retry.
                 row["outcome"] = event.get("outcome")
                 row["duration_ms"] = event.get("duration_ms")
+                row["phase"] = event.get("phase")
                 row["rerun"] = row["rerun"] or row["outcome"] == _UNRECORDED_RERUN
             elif kind == "test-fail-tail" and event.get("phase") != "teardown":
                 row["fail_tail_b64"] = event.get("tail_b64")
@@ -144,6 +149,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 row["outcome"] = None
                 row["duration_ms"] = None
                 row["open_step"] = None
+                row["phase"] = None
             elif kind == "step-start":
                 row["open_step"] = event.get("step")
             elif kind == "step-end":
@@ -164,6 +170,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
         outcome = row["outcome"] or "error"
         fail_tail_b64 = row["fail_tail_b64"]
         skipped_step = None
+        failed_phase = row["phase"] if outcome in ("failed", "error") and row["phase"] in _PHASES else None
         if row["rerun"]:
             outcome = _UNRECORDED_RERUN
             failed_step = None
@@ -189,6 +196,7 @@ def tests_from_events(events_dir: Path) -> tuple[list[BundleTest], list[str]]:
                 fail_tail_b64=fail_tail_b64,
                 failed_step=failed_step,
                 skipped_step=skipped_step,
+                failed_phase=failed_phase,
             )
         )
     if unrecorded:

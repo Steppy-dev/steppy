@@ -2253,14 +2253,54 @@ def _screenshot_mask_kwargs(page: Page, masks=None) -> dict:
     return {"mask": [page.locator(sel) for sel in selectors], "mask_color": color}
 
 
+def _full_page_kwargs() -> dict:
+    """``full_page=True`` for a step capture when ``screenshot.full_page`` is on.
+
+    The same switch as :func:`_offset_for_full_page`, so the image and the box
+    its sidecar records are always in the same space: the whole page, or the
+    viewport. ``{}`` otherwise, so the call is what it always was.
+    """
+    return {"full_page": True} if SCREENSHOT_FULL_PAGE else {}
+
+
+def _png_css_size(path: Path, scale) -> dict | None:
+    """The CSS size of a saved PNG: its pixels, from the header, over the scale factor.
+
+    Read rather than computed, because a full-page capture is as large as the
+    page was when Playwright measured it, which no script can know beforehand.
+    ``None`` when the file is not a PNG this can read.
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(24)
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+            return None
+        width = int.from_bytes(head[16:20], "big")
+        height = int.from_bytes(head[20:24], "big")
+        scale = scale if isinstance(scale, (int, float)) and scale > 0 else 1
+        return {"width": round(width / scale, 2), "height": round(height / scale, 2)}
+    except Exception:
+        return None
+
+
 def take_screenshot(page: Page, scenario: str, step: int, suffix: str = ""):
     """Capture a screenshot if STEPPY_SCREENSHOTS is enabled."""
     if not SCREENSHOTS_ENABLED:
         return
     folder = _screenshot_folder(scenario)
     name = f"step-{step:02d}{'-' + suffix if suffix else ''}.png"
-    page.screenshot(path=str(folder / name), **_screenshot_mask_kwargs(page))
+    page.screenshot(path=str(folder / name), **_full_page_kwargs(), **_screenshot_mask_kwargs(page))
     _record_captures(folder / name)
+
+
+def _highlight_enabled() -> bool:
+    """``screenshot.highlight``: whether a step capture outlines its target.
+
+    Read from config.yaml at run time, like the highlight's colour and border,
+    so turning it off needs no ``steppy generate``. On when absent.
+    """
+    settings = CONFIG.get("screenshot") or {}
+    return settings.get("highlight", True) is not False
 
 
 def _apply_highlight(page: Page, selector: str) -> None:
@@ -2292,9 +2332,12 @@ def highlight_and_screenshot(page: Page, selector: str, scenario: str, step: int
     """Highlight an element and take a screenshot (for guide generation)."""
     if not SCREENSHOTS_ENABLED:
         return
-    _apply_highlight(page, selector)
+    highlight = _highlight_enabled()
+    if highlight:
+        _apply_highlight(page, selector)
     take_screenshot(page, scenario, step)
-    _clear_highlight(page, selector)
+    if highlight:
+        _clear_highlight(page, selector)
 
 
 # Per-frame suffix for multi-frame captures (step-NN-a.png, -b, …). One
@@ -2430,13 +2473,15 @@ def take_screenshot_with_bbox(
             "bbox": _apply_offset(bbox),
         }
 
-    # Optional highlight parity with highlight_and_screenshot (applied AFTER bbox capture).
-    if highlight and selector:
+    # Optional highlight parity with highlight_and_screenshot (applied AFTER bbox
+    # capture), unless `screenshot.highlight: false` turns it off.
+    highlight = bool(highlight and selector and _highlight_enabled())
+    if highlight:
         _apply_highlight(page, selector)
 
-    page.screenshot(path=str(png_path), **_screenshot_mask_kwargs(page))
+    page.screenshot(path=str(png_path), **_full_page_kwargs(), **_screenshot_mask_kwargs(page))
 
-    if highlight and selector:
+    if highlight:
         _clear_highlight(page, selector)
 
     sidecar = {
@@ -2457,6 +2502,15 @@ def take_screenshot_with_bbox(
         "device_scale_factor": _get_scale_factor_for_layout(CURRENT_LAYOUT),
         "target": target_payload,
     }
+    if SCREENSHOT_FULL_PAGE:
+        # A full-page image is taller (or wider) than the viewport, and its
+        # boxes are in page coordinates. The guides scale a box against the
+        # space it was drawn in, so name the image's own CSS size; `viewport`
+        # keeps meaning the viewport. Absent on a viewport capture, where the
+        # two are the same.
+        capture_size = _png_css_size(png_path, sidecar["device_scale_factor"])
+        if capture_size:
+            sidecar["capture_size"] = capture_size
     json_path.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
     _record_captures(png_path, json_path)
 

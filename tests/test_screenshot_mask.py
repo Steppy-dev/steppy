@@ -45,7 +45,9 @@ def _load_helper(config: dict, step_mask=()):
     text = _CONFTEST.read_text(encoding="utf-8")
     start = text.index("def _screenshot_mask_kwargs(")
     end = text.index("def take_screenshot(", start)
-    ns = {"CONFIG": config, "Page": object, "_STEP_MASK": list(step_mask)}
+    # The slice also holds the helpers beside it (the full-page ones), which
+    # annotate with Path.
+    ns = {"CONFIG": config, "Page": object, "_STEP_MASK": list(step_mask), "Path": Path}
     exec(compile(text[start:end], "<mask>", "exec"), ns)
     return ns["_screenshot_mask_kwargs"]
 

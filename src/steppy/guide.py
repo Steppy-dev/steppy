@@ -265,6 +265,22 @@ def _cursor_has_complete_bboxes(cursor: Optional[dict]) -> bool:
     return bool(target.get("bbox"))
 
 
+def _capture_space(sidecar: Optional[dict]) -> Optional[dict]:
+    """The space a sidecar's boxes are drawn in: the image's own CSS size.
+
+    A viewport capture is the viewport, so its sidecar says nothing more. A
+    full-page one (``screenshot.full_page: true``) records ``capture_size``,
+    the whole page, because the cursor and the hotspot scale a box against
+    this size and the page is taller than the viewport it ran in.
+    """
+    if not sidecar:
+        return None
+    size = sidecar.get("capture_size")
+    if isinstance(size, dict) and size.get("width") and size.get("height"):
+        return size
+    return sidecar.get("viewport")
+
+
 def _filter_type_multi_for_frame(
     behavior: Optional[dict],
     viewport: Optional[dict],
@@ -691,7 +707,7 @@ class GuideAssembler:
                     layout=layout,
                 )
                 cursor_behavior = _compute_cursor_behavior(filtered_step, sidecar)
-                viewport = (sidecar or {}).get("viewport")
+                viewport = _capture_space(sidecar)
                 if len(frame_keys) > 1:
                     cursor_behavior = _filter_type_multi_for_frame(cursor_behavior, viewport, already_animated)
                 frames.append(

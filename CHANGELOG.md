@@ -6,6 +6,17 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **`screenshot.full_page: true` takes full-page step captures.** The boxes in
+  their sidecars were already in page coordinates, but the images were still
+  the viewport, so the outline in `steppy report` and in Steppy Cloud, and the
+  guides' cursor, were off by however far the page was scrolled. A full-page
+  sidecar now also records `capture_size`, the image's CSS size, which the
+  guides scale a box against (additive: `viewport` keeps its meaning).
+- **`screenshot.highlight: false` is honoured**: nothing read it, so a step
+  capture still outlined its target. Read from `config.yaml` at run time, like
+  the highlight's colour.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added

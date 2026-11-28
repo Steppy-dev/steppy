@@ -16,6 +16,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `templates/conftest.py.j2` keeps the number of the template it was copied
   from, and the warning names it.
 
+### Changed
+- **`steppy guide` and `steppy build` skip a symlink or a junction under
+  `output/` that leads outside it**, with one warning per link, so an unpacked
+  bundle used as a project cannot have a file from elsewhere on the disk read
+  into a guide or copied into a site. Links that stay inside `output/` keep
+  working, and so does an `output/` that is itself a link. A screenshots folder
+  configured outside `output/` is its own boundary.
+
 ### Fixed
 - **`screenshot.full_page: true` takes full-page step captures.** The boxes in
   their sidecars were already in page coordinates, but the images were still

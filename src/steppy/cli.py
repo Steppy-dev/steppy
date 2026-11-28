@@ -1595,6 +1595,20 @@ def rerun(
 # ── Guide commands ──────────────────────────────────────────────────────────
 
 
+def _guide_assembler(config):
+    """The assembler ``steppy guide`` reads captures through.
+
+    A link under ``output/`` that leads outside it is skipped, and said so once
+    (an unpacked bundle used as a project may hold one). Links that stay inside
+    are read as before.
+    """
+    from .guide import GuideAssembler
+
+    assembler = GuideAssembler(config, project_root=Path.cwd())
+    assembler.warn = lambda message: console.print(f"[yellow]WARNING[/yellow] {escape(message)}", soft_wrap=True)
+    return assembler
+
+
 def _handbook_targets(results: dict) -> list[tuple[str, Optional[str]]]:
     """The (locale, layout) pairs a tag actually produced guides for.
 
@@ -1881,9 +1895,8 @@ def guide(
       steppy guide --guide --pdf --handbook
       steppy guide --all
     """
-    # Lazy: pulls in jinja2 + markdown_it (~40ms), only needed by this command.
-    from .guide import GuideAssembler
-
+    # The assembler (jinja2 + markdown_it, ~40ms) is imported lazily, by
+    # _guide_assembler, only when this command needs it.
     with _cli_errors():
         config = _load_config_or_exit()
 
@@ -1968,7 +1981,7 @@ def guide(
                 raise typer.Exit(0)
 
             # Generate guides for all user-guide tags
-            assembler = GuideAssembler(config)
+            assembler = _guide_assembler(config)
             all_results = {}
 
             for guide_tag in sorted(user_guide_tags):
@@ -2060,7 +2073,7 @@ def guide(
             console.print(f"[bold]Roles (tags):[/bold] {', '.join(sorted(discovered_tags))}")
             console.print(f"[bold]Locales:[/bold] {', '.join(locale)}\n")
 
-            assembler = GuideAssembler(config)
+            assembler = _guide_assembler(config)
             success_count = 0
             error_count = 0
             results_by_tag: dict[str, dict] = {}
@@ -2146,7 +2159,7 @@ def guide(
         console.print(f"[bold]Locales:[/bold] {', '.join(locale)}\n")
 
         # Assemble guides
-        assembler = GuideAssembler(config)
+        assembler = _guide_assembler(config)
 
         try:
             results = assembler.generate_guides_for_tag(

@@ -73,7 +73,7 @@ ships, called by ref:
 ```yaml
 jobs:
   e2e:
-    uses: Steppy-dev/steppy/.github/workflows/steppy-e2e.yml@v0.10.1
+    uses: Steppy-dev/steppy/.github/workflows/steppy-e2e.yml@v0.11.0
     with:
       compose-file: docker-compose.yml
     secrets:
@@ -656,10 +656,10 @@ Steppy Cloud" section covers the rest.
 
 ## Publishing guides and tours to Steppy Cloud
 
-Steppy Cloud can also **host** what Steppy builds, for a project that has it: the static
-guide site and the in-app tour files, each version kept, named channels pointing at them.
-Two commands, both publishing what is **already built** — neither one builds, and
-`steppy build` / `steppy tours` never publish:
+Since 0.11.0, Steppy Cloud can also **host** what Steppy builds, for a project that has
+it: the static guide site and the in-app tour files, each version kept, named channels
+pointing at them. Two commands, both publishing what is **already built** — neither one
+builds, and `steppy build` / `steppy tours` never publish:
 
 ```bash
 steppy build && steppy publish guides --channel prod   # outputDir of a target: 'static' build

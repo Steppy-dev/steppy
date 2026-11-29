@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
+**Publishing to Steppy Cloud.** This release adds `steppy publish`, the client
+half of Steppy Cloud's guide and tour hosting. Nothing changes for a project
+that does not publish: the generated suite is the one 0.10.1 writes (conftest
+generation 1), so an upgrade needs no `steppy generate`, and the bundle and
+report contracts keep their versions (`steppy_bundle: 1`, `steppy_report: 1`).
+The publishing protocol is a new contract on the same `/v1` API as the upload.
+
 ### Added
 - **`steppy publish guides`** publishes the guide site `steppy build` wrote
   (`target: 'static'`) to Steppy Cloud, one version of one role's site, and
@@ -1541,7 +1550,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Steppy-dev/steppy/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/Steppy-dev/steppy/compare/v0.9.1...v0.9.2

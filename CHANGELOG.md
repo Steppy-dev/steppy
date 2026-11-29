@@ -6,6 +6,35 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
+**Publishing to Steppy Cloud.** This release adds `steppy publish`, the client
+half of Steppy Cloud's guide and tour hosting. Nothing changes for a project
+that does not publish: the generated suite is the one 0.10.1 writes (conftest
+generation 1), so an upgrade needs no `steppy generate`, and the bundle and
+report contracts keep their versions (`steppy_bundle: 1`, `steppy_report: 1`).
+The publishing protocol is a new contract on the same `/v1` API as the upload.
+
+### Added
+- **`steppy publish guides`** publishes the guide site `steppy build` wrote
+  (`target: 'static'`) to Steppy Cloud, one version of one role's site, and
+  **`steppy publish tours`** publishes the in-app tour files `steppy tours`
+  wrote for one build id, after checking them as the overlay would. Neither
+  builds, and nothing is published unless one of them runs. `--channel` points a
+  channel at the new version (any value works, a branch name included: the
+  command prints the name it becomes); without it the publish makes a version
+  only. A publication is identified by the digest of its files, so publishing
+  an unchanged tree again sends nothing and an interrupted publish resumes by
+  running it again. `--dry-run` lists what would be sent, `--json` prints the
+  server's answer. Exit codes: 0 published, 1 the publish failed, 2 an input
+  error found before any request (no build output, the Angular target, a video,
+  a tree for another build id). See `docs/publishing.md`.
+- **The publishing protocol is a published contract**: `steppy.contracts.publish`
+  and `contracts/publish.schema.json`. `GET /v1/key`'s answer gains an optional
+  `hosting` (the project's base address, production channel and access level).
+- The scaffolded CI workflows (`steppy init --ci`, `--ci-gitlab`) carry the
+  publish steps, commented out.
+
 ## [0.10.1] - 2026-11-29
 
 **After upgrading, run `steppy generate`.** Most of this release is in the
@@ -1521,7 +1550,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Steppy-dev/steppy/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/Steppy-dev/steppy/compare/v0.9.1...v0.9.2

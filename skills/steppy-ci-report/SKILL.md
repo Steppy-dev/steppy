@@ -8,7 +8,7 @@ description: |
   isn't my suite testing", "why is my coverage percentage so low", "set up
   coverage.non_ui", "package a run", "attach the results to a build", "record the
   branch / commit / environment of a run", "tour replay failed", "set up in-app tour
-  CI", or edits
+  CI", "publish the guides / tours to Steppy Cloud", "steppy publish", or edits
   `.github/workflows/steppy.yml`, `.gitlab-ci.yml`, or the `coverage:` / `report:`
   blocks in `config.yaml`.
 
@@ -73,7 +73,7 @@ ships, called by ref:
 ```yaml
 jobs:
   e2e:
-    uses: Steppy-dev/steppy/.github/workflows/steppy-e2e.yml@v0.10.1
+    uses: Steppy-dev/steppy/.github/workflows/steppy-e2e.yml@v0.11.0
     with:
       compose-file: docker-compose.yml
     secrets:
@@ -654,6 +654,48 @@ Steppy Cloud" section covers the rest.
 
 ---
 
+## Publishing guides and tours to Steppy Cloud
+
+Since 0.11.0, Steppy Cloud can also **host** what Steppy builds, for a project that has
+it: the static guide site and the in-app tour files, each version kept, named channels
+pointing at them. Two commands, both publishing what is **already built** — neither one
+builds, and `steppy build` / `steppy tours` never publish:
+
+```bash
+steppy build && steppy publish guides --channel prod   # outputDir of a target: 'static' build
+steppy tours && steppy publish tours --channel prod    # <output.tours_dir>/<build-id>/
+steppy publish guides --dry-run                        # every file, size and hash; no request
+```
+
+- **`steppy publish guides`** reads the build config like `steppy build` (`--config`). Its
+  `role` is the site (lowercase, digits, `_`, `-`). `_headers` and `.nojekyll` are left out
+  (Steppy sets those headers itself); a video (`--video` build) and any type outside the
+  allowlist are refused before any request; the Angular target cannot be published at all
+  (it is source code for the app). It warns when `seo.baseUrl` is not the production
+  address the server reports (`<base><role>/`).
+- **`steppy publish tours`** resolves the build id like `steppy tours` (`--build-id`
+  overrides it) and checks the tree with the overlay's own rules first: an edited tree, or
+  one compiled for another build id, is refused.
+- **Channels:** `--channel` takes any value, a branch name included, and prints the name it
+  becomes (`feature/Login` → `feature-login`). `prod` is the production channel; without
+  `--channel` the publish makes a version only.
+- **Idempotent:** a publication is identified by the digest of its files, so an unchanged
+  tree sends nothing and an interrupted publish resumes by running it again.
+- **Exit codes:** 0 published; 1 the publish failed (unreachable, refused key, 402, 409,
+  422 — the server's reason is printed); 2 an input error before any request.
+- **Key and address** as for `steppy bundle upload`; metadata as for `steppy run`
+  (`--branch`, `--commit`, `--environment`).
+
+Both CI templates carry the steps commented out under "Publishing guides and tours to Steppy
+Cloud": the default branch publishes to `prod`, other branches to `staging`, and only when
+`STEPPY_API_KEY` is set. The job running `steppy build` needs Node (`npx tsx` reads the TS
+config). An app reads its tours from
+`<base>-/tours/<channel>/{buildId}/tours.manifest.json` as the overlay's `manifest`
+(remote only: a bundled manifest of the same build pins the old hashes). The full page is
+`docs/publishing.md`.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
@@ -674,6 +716,10 @@ Steppy Cloud" section covers the rest.
 | Report refuses a non-empty directory | Not a previous report (no `report.json` with a `steppy_report` key) | `--force`, or a different `-o` |
 | Bundle roughly doubled in size | The report was written somewhere under `output/` other than `output/report/`, so the bundler archived the site | Use the default `-o`, or exclude it |
 | CI step red but the run passed | Something else — `steppy report` always exits 0 | Read `report.json`'s `totals.exit_code` |
+| `steppy publish guides` exits 2: "build without --video" | The build rendered narrated videos, which Steppy Cloud does not host yet | `steppy build` without `--video`, then publish |
+| `steppy publish guides` exits 2 naming the Angular target | The Angular target is source code compiled into the app; there is no site | Publish a `target: 'static'` build |
+| `steppy publish tours` exits 2: "is for build X, expected Y" | The tree was compiled for another build id (`git-sha` moved, or another `--build-id`) | `steppy tours --build-id Y`, then `steppy publish tours --build-id Y` |
+| An app keeps showing the old tour after a publish | It bundles a manifest of the same build, which pins every hash | Remote only: `manifest` + `build-id`, no bundled manifest of that build |
 | A tour replay fails with `target-timeout`, or on a step id it does not expect, while its scenario passes | Stale tour files in the app image: the app serves tours compiled from older scenarios | Run `steppy tours`, rebuild the app image, then run; add `steppy tours --check` as a gate (it compares the committed `app-assets` copy's content, never the build id) |
 
 ---

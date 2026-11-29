@@ -1,0 +1,695 @@
+{
+  "$defs": {
+    "BundleCi": {
+      "additionalProperties": true,
+      "description": "The CI job that made the run. Present only when one was detected.\n\n``provider`` is a plain ``str`` rather than an enum (rule 2 in\n:mod:`steppy.contracts`): a newer producer may detect a CI this consumer\ndoes not know.",
+      "properties": {
+        "provider": {
+          "description": "github-actions or gitlab-ci.",
+          "title": "Provider",
+          "type": "string"
+        },
+        "repo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The repository the CI ran in, as owner/name (GitLab: the full project path, group/subgroup/name).",
+          "title": "Repo"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A link to the job: on GitHub Actions the workflow run's attempt (GitHub gives no job URL without its API), on GitLab CI the job.",
+          "title": "Url"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "BundleCi",
+      "type": "object"
+    },
+    "BundleGit": {
+      "additionalProperties": true,
+      "description": "Where the run's code came from. Every field optional \u2014 a laptop run\noutside a repository has none of it, and that is not an error.\n\n``sha`` is the commit the run *describes*: on a pull or merge request, the\nrequest's head, never the merge commit a CI builds to test it. That merge\ncommit, when it differs, is ``tested_sha``. Resolved in this order: the\n``--commit`` / ``--branch`` / ``--pr`` flags, then the CI's variables\n(GitHub Actions, GitLab CI), then the local repository. See\n:mod:`steppy.provenance`.",
+      "properties": {
+        "base_branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The branch a pull or merge request targets. None outside one.",
+          "title": "Base Branch"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True when the working tree had uncommitted changes to tracked files when the run started, so sha alone does not reproduce it. Checked on local runs only; None means not checked.",
+          "title": "Dirty"
+        },
+        "pr": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr"
+        },
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha"
+        },
+        "tested_sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The commit the run actually tested, when it differs from sha: the merge commit a CI builds for a pull or merge request. None when sha is what was tested, or when unknown.",
+          "title": "Tested Sha"
+        }
+      },
+      "title": "BundleGit",
+      "type": "object"
+    },
+    "CreatePublicationRequest": {
+      "additionalProperties": true,
+      "description": "``POST /v1/publications``: one version of a site or of a build's tours.\n\n``guides`` carries ``site`` and ``seo`` with ``build_id`` null; ``tours``\ncarries ``build_id`` with ``site`` and ``seo`` null. ``channel`` null makes a\nversion only; a non-null value is already a valid name (:func:`normalize_channel`).",
+      "properties": {
+        "build_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Build Id"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channel"
+        },
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/PublicationFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "seo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicationSeo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "site": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Site"
+        },
+        "source": {
+          "$ref": "#/$defs/PublicationSource"
+        }
+      },
+      "required": [
+        "kind",
+        "digest"
+      ],
+      "title": "CreatePublicationRequest",
+      "type": "object"
+    },
+    "CreatePublicationResponse": {
+      "additionalProperties": true,
+      "description": "The publication, created or found again by its digest.",
+      "properties": {
+        "publication_id": {
+          "title": "Publication Id",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "uploads": {
+          "items": {
+            "$ref": "#/$defs/UploadTarget"
+          },
+          "title": "Uploads",
+          "type": "array"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "publication_id"
+      ],
+      "title": "CreatePublicationResponse",
+      "type": "object"
+    },
+    "ErrorBody": {
+      "additionalProperties": true,
+      "description": "What every non-2xx answer carries.\n\n``detail`` is a sentence written for the person reading the CLI's output \u2014\na string, or FastAPI's list of ``{loc, msg, type}`` for a request that did\nnot validate. ``code`` is optional and machine-readable.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code"
+        },
+        "detail": {
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "FinalizePublicationResponse": {
+      "additionalProperties": true,
+      "description": "``POST /v1/publications/{publication_id}/finalize``: the tree checked, the version ready.\n\nIdempotent: a second finalize moves nothing back.",
+      "properties": {
+        "channel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicationChannel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "publication_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Publication Id"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "title": "FinalizePublicationResponse",
+      "type": "object"
+    },
+    "HostingRef": {
+      "additionalProperties": true,
+      "description": "Where a project's published guides and tour files are served (spec G13).\n\nRead by ``steppy publish guides`` to compare a build's ``seo.baseUrl`` with\nthe production address, ``<base><role>/``. Every field may be absent.",
+      "properties": {
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "production_channel": {
+          "default": "prod",
+          "title": "Production Channel",
+          "type": "string"
+        }
+      },
+      "title": "HostingRef",
+      "type": "object"
+    },
+    "KeyResponse": {
+      "additionalProperties": true,
+      "description": "``GET /v1/key``: who the key is. The start check of ``steppy run --upload``.",
+      "properties": {
+        "hosting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HostingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project": {
+          "$ref": "#/$defs/ProjectRef"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "title": "KeyResponse",
+      "type": "object"
+    },
+    "ProjectRef": {
+      "additionalProperties": true,
+      "description": "The project an API key belongs to.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ProjectRef",
+      "type": "object"
+    },
+    "PublicationChannel": {
+      "additionalProperties": true,
+      "description": "The channel a finalize moved.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "PublicationChannel",
+      "type": "object"
+    },
+    "PublicationFile": {
+      "additionalProperties": true,
+      "description": "One file of a publication.",
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "title": "PublicationFile",
+      "type": "object"
+    },
+    "PublicationSeo": {
+      "additionalProperties": true,
+      "description": "A guide build's SEO settings (``seo`` in ``steppy.guide.config.ts``).",
+      "properties": {
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "PublicationSeo",
+      "type": "object"
+    },
+    "PublicationSource": {
+      "additionalProperties": true,
+      "description": "Where the publication came from (G4). Every field may be null.",
+      "properties": {
+        "ci": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BundleCi"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        },
+        "git": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BundleGit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "steppy_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Steppy Version"
+        }
+      },
+      "title": "PublicationSource",
+      "type": "object"
+    },
+    "UploadTarget": {
+      "additionalProperties": true,
+      "description": "One file the server wants and does not hold yet.",
+      "properties": {
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "url"
+      ],
+      "title": "UploadTarget",
+      "type": "object"
+    }
+  },
+  "title": "Steppy publishing protocol",
+  "x-steppy-api-version": "v1",
+  "x-steppy-endpoints": {
+    "GET /v1/key": {
+      "response": "#/$defs/KeyResponse"
+    },
+    "POST /v1/publications": {
+      "headers": [
+        "Idempotency-Key"
+      ],
+      "request": "#/$defs/CreatePublicationRequest",
+      "response": "#/$defs/CreatePublicationResponse"
+    },
+    "POST /v1/publications/{publication_id}/finalize": {
+      "response": "#/$defs/FinalizePublicationResponse"
+    },
+    "PUT <upload url>": {
+      "request": "the file's bytes",
+      "response": "200 or 204"
+    }
+  },
+  "x-steppy-error": "#/$defs/ErrorBody",
+  "x-steppy-error-codes": {
+    "402": [
+      "storage_limit",
+      "read_only"
+    ],
+    "409": [
+      "files_missing"
+    ],
+    "422": [
+      "path",
+      "file_type",
+      "too_many_files",
+      "file_too_large",
+      "publication_too_large",
+      "digest",
+      "not_a_site",
+      "site",
+      "build_id",
+      "tours",
+      "channel"
+    ]
+  },
+  "x-steppy-publication": {
+    "channel_pattern": "^[a-z0-9](?:[a-z0-9._-]{0,61}[a-z0-9])?$",
+    "digest": "lowercase hex SHA-256 of the '<path>\\t<sha256>\\n' lines, sorted by path as UTF-8 bytes",
+    "guide_extensions": [
+      ".css",
+      ".gif",
+      ".html",
+      ".ico",
+      ".jpeg",
+      ".jpg",
+      ".js",
+      ".json",
+      ".map",
+      ".mjs",
+      ".pdf",
+      ".png",
+      ".svg",
+      ".txt",
+      ".webp",
+      ".woff",
+      ".woff2",
+      ".xml"
+    ],
+    "guide_left_out": [
+      "_headers",
+      ".nojekyll"
+    ],
+    "guide_required_files": [
+      "index.html",
+      "manifest.json"
+    ],
+    "kinds": [
+      "guides",
+      "tours"
+    ],
+    "max_path_bytes": 512,
+    "production_channel": "prod",
+    "reserved_segment": "-",
+    "site_pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+    "tour_extensions": [
+      ".json"
+    ],
+    "video_extensions": [
+      ".mp4",
+      ".webm"
+    ]
+  }
+}

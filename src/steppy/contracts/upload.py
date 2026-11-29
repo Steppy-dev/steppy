@@ -5,6 +5,7 @@ server lives elsewhere (Steppy Cloud, or a self-hosted instance of it) and
 mirrors these models; this module is the reference both sides build against::
 
     GET  /v1/key                       → KeyResponse        the start check of `steppy run --upload`
+                                                            (and the hosting addresses `steppy publish` reads)
     POST /v1/runs                      CreateRunRequest     Idempotency-Key: manifest.run.run_id
                                        → CreateRunResponse  one upload URL per wanted, missing file
     PUT  <upload url>                  the file's bytes, no Authorization header → 200 or 204
@@ -79,10 +80,30 @@ class ProjectRef(_Wire):
     url: Optional[str] = None
 
 
+class HostingRef(_Wire):
+    """Where a project's published guides and tour files are served (spec G13).
+
+    Read by ``steppy publish guides`` to compare a build's ``seo.baseUrl`` with
+    the production address, ``<base><role>/``. Every field may be absent.
+    """
+
+    #: The project's base address on the content origin, ``H``, ending with ``/``.
+    base: Optional[str] = None
+    #: The channel the access level applies to: ``prod`` unless the project
+    #: changed it.
+    production_channel: str = "prod"
+    #: ``private``, ``unlisted`` or ``public``. A plain string: an unknown value
+    #: is data.
+    level: Optional[str] = None
+
+
 class KeyResponse(_Wire):
     """``GET /v1/key``: who the key is. The start check of ``steppy run --upload``."""
 
     project: ProjectRef
+    #: The project's hosting addresses, once it has hosting (its first publish
+    #: creates it); ``None`` before that, or from a server that hosts nothing.
+    hosting: Optional[HostingRef] = None
 
 
 class CreateRunRequest(_Wire):

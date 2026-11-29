@@ -81,6 +81,19 @@ def test_the_upload_recipe_is_present_and_commented(path: Path):
         assert "Masked CI/CD variable" in text
 
 
+@pytest.mark.parametrize("path", [_GITHUB, _GITLAB], ids=["github", "gitlab"])
+def test_the_publish_recipe_is_present_and_commented(path: Path):
+    """Publishing guides and tours is opt-in like the upload (D6): the scaffold
+    shows the spec's steps, every line of them commented out."""
+    text = _text(path)
+    lines = [line for line in text.splitlines() if "steppy publish" in line]
+    assert any('steppy publish guides --channel "$' in line for line in lines)
+    assert any('steppy publish tours --channel "$' in line for line in lines)
+    for line in lines:
+        assert line.lstrip().startswith("#"), f"armed publish line: {line!r}"
+    assert "build without --video" in text
+
+
 def test_the_github_report_step_runs_even_on_failure():
     """A failing run is exactly when the report matters."""
     doc = yaml.safe_load(_text(_GITHUB))

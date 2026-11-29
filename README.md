@@ -475,6 +475,17 @@ steppy bundle verify <bundle>                # re-hash every member against the 
 
 A portable, self-describing archive of one run. See [Results bundles](#results-bundles-opt-in-1) below.
 
+### Publishing to Steppy Cloud (opt-in)
+
+```bash
+steppy publish guides --channel prod         # the static site `steppy build` wrote, one role's site
+steppy publish tours --channel prod          # the in-app tour files `steppy tours` wrote, one build id
+steppy publish guides --dry-run              # list what would be sent; send nothing
+```
+
+Neither command builds, and nothing is published unless one of them runs. A re-publish of an
+unchanged tree sends nothing. See [docs/publishing.md](docs/publishing.md).
+
 ---
 
 ## `steppy build`

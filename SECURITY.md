@@ -276,6 +276,35 @@ archive's members by name and extract nothing. What Steppy cannot decide for you
 - **A report you did not make the run for shows that run's content.** Look at it before
   publishing it under your name.
 
+## Publishing guides and tours
+
+`steppy publish guides` and `steppy publish tours` (since 0.11.0) send a built guide
+site or a compiled tour tree to a Steppy Cloud instance. They are the only commands
+that publish, and only when they run: `steppy build`, `steppy tours` and `steppy run`
+never publish, whatever the environment holds.
+
+- **What is sent is what is on disk, byte for byte.** A guide site holds the
+  screenshots `steppy build` copied from `output/`, which can be older than the
+  latest mask (see "What a mask does not cover" above). After adding a mask, take the
+  captures again, build, then publish. `steppy publish guides --dry-run` lists every
+  file it would send, and sends nothing.
+- **The key is never read from `config.yaml`**, which is committed: `--api-key`,
+  `STEPPY_API_KEY` or `STEPPY_CLOUD_TOKEN` only. The files themselves go to the upload
+  addresses the server returns, with no `Authorization` header, so the key never
+  reaches the object store.
+- **Refused before any request:** a symbolic link, a type outside the allowlist, a
+  video, a site without `index.html` and `manifest.json`, and a tour tree that fails
+  the overlay's own checks (an edited file, another build id). `_headers` and
+  `.nojekyll` are left out: the content origin sets its own headers.
+- **Who reads a publication is the project's setting, not the key's.** A project's
+  hosting starts private. Its access level (private, unlisted, public) is changed in
+  Steppy Cloud and applies to the production channel only; every version and every
+  other channel stays private. A key publishes and moves the channel it names,
+  nothing else. Build with `seo.mode: 'private'` (the default) for a site that must
+  stay out of search engines whatever the level.
+- **Published tour files are readable by anyone by default**, with CORS for the app
+  origins declared on the project's page: the same as "Tour text is public" below.
+
 ## In-app tours
 
 In-app tours put Steppy output into a production application: tour files the
@@ -389,13 +418,15 @@ What to expect:
 - credit in the release notes and the published advisory, unless you prefer
   otherwise.
 
-Only the latest release is supported with security fixes.
+Only the latest release is supported with security fixes: 0.11.x since 0.11.0.
+A fix is not backported to 0.10.x or earlier; upgrade instead.
 
 **In scope:** Steppy's own code, including the code it generates (`conftest.py`,
-test files), the guide/report sites it builds, the upload client (`steppy run
---upload` and `steppy bundle upload`), and the in-app tour overlay
-(`steppy-tour.js`) with the tour files Steppy generates.
+test files), the guide/report sites it builds, the upload and publishing clients
+(`steppy run --upload`, `steppy bundle upload` and `steppy publish`), and the in-app
+tour overlay (`steppy-tour.js`) with the tour files Steppy generates.
 **Out of scope:** the application under test, and the documented trade-offs above
 (storage state on disk, shell capture once enabled, artifacts being unredacted
 diagnostic text); for in-app tours, your application's CSP, the guide host's CORS
-and caching, and any proxy or ticket service you build for auth-walled guides.
+and caching, and any proxy or ticket service you build for auth-walled guides; for
+uploading and publishing, the server Steppy sends to.

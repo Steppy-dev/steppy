@@ -47,10 +47,19 @@ _MAX_RETRY_AFTER = 30.0
 class CloudError(Exception):
     """A request the server refused, or a transport that never got there."""
 
-    def __init__(self, message: str, *, status: Optional[int] = None, detail: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: Optional[int] = None,
+        detail: Optional[str] = None,
+        code: Optional[str] = None,
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.detail = detail
+        #: The answer's machine-readable ``code`` (``storage_limit``, ``file_type``…), when it gave one.
+        self.code = code
 
 
 class CloudConfigError(CloudError):
@@ -227,6 +236,16 @@ def _detail(response: httpx.Response) -> str:
     return str(payload)[:500]
 
 
+def _code(response: httpx.Response) -> Optional[str]:
+    """The error body's ``code``, when it is a string."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    code = payload.get("code") if isinstance(payload, dict) else None
+    return code if isinstance(code, str) and code else None
+
+
 def _retry_after(response: Optional[httpx.Response]) -> Optional[float]:
     if response is None:
         return None
@@ -367,8 +386,9 @@ class CloudClient:
                 if status < 400:
                     return response
                 detail = _detail(response)
+                code = _code(response)
                 if auth_fatal and status in (401, 403):
-                    raise CloudAuthError(f"{what} → HTTP {status}: {detail}", status=status, detail=detail)
+                    raise CloudAuthError(f"{what} → HTTP {status}: {detail}", status=status, detail=detail, code=code)
                 if status == 413:
                     raise CloudError(
                         f"{what} → HTTP 413: the server refused the request as too large ({detail}). "
@@ -376,8 +396,9 @@ class CloudClient:
                         "--no-traces or --max-size",
                         status=status,
                         detail=detail,
+                        code=code,
                     )
-                error = CloudError(f"{what} → HTTP {status}: {detail}", status=status, detail=detail)
+                error = CloudError(f"{what} → HTTP {status}: {detail}", status=status, detail=detail, code=code)
                 if status not in _RETRY_STATUSES:
                     raise error
                 last = error

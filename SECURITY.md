@@ -418,8 +418,8 @@ What to expect:
 - credit in the release notes and the published advisory, unless you prefer
   otherwise.
 
-Only the latest release is supported with security fixes: 0.11.x since 0.11.0.
-A fix is not backported to 0.10.x or earlier; upgrade instead.
+Only the latest release is supported with security fixes: 0.11.1 today.
+A fix is not backported to 0.11.0, 0.10.x or earlier; upgrade instead.
 
 **In scope:** Steppy's own code, including the code it generates (`conftest.py`,
 test files), the guide/report sites it builds, the upload and publishing clients

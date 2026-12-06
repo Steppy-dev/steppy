@@ -800,12 +800,13 @@ reads another origin:
 - **A private guide cannot be shown inside the app yet** (in the player or an iframe: it
   would need a third-party cookie). Link to it instead, opening in a tab, through the
   hand-over route above: that works at every level.
-- **Its screenshots, today.** A static build writes the screenshot addresses in
-  `guide.json` relative to the guide's own page (`../assets/<slug>/…`), and the player
-  resolves them against the page it is mounted in. Inside the app, the steps load and
-  the screenshots are asked of the app's own origin. Until the player resolves them
-  against `src`, open the guide's own player page, `H<role>/<slug>/interactive.html`, in
-  a tab rather than mounting `<steppy-guide>` on a hosted `guide.json`.
+- **Its screenshots come from the guide's address.** A static build writes the
+  screenshot addresses in `guide.json` relative to it (`../assets/<slug>/…`). Since
+  0.11.1, `@steppy/player` resolves them against the address `guide.json` was read from
+  (after any redirect), so inside the app the screenshots are read from Steppy Cloud,
+  not from the app's own origin. An older player resolves them against the app's page
+  and shows the steps without their screenshots: upgrade `@steppy/player`, with
+  `@steppy/angular` if the app uses it (it pins the player's exact version).
 
 ## Reference
 

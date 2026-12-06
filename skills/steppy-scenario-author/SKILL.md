@@ -1580,7 +1580,7 @@ The player is a single Lit web component (`<steppy-guide>`) with:
 - **Events** (CustomEvent, `composed: true`) — `steppy:ready`, `steppy:step`, `steppy:hotspot {target:'correct'|'miss'}`, `steppy:locale`, `steppy:variant`, `steppy:complete`, `steppy:error`
 - Built-in chrome (progress, restart, locale + variant switchers) and keyboard a11y (`Enter`/`Space` on focused hotspot, `←`/`→` review nav)
 
-Mounting the player inside an app on a guide hosted by Steppy Cloud (the app origin to declare, public and unlisted guides only, and the relative screenshot addresses of a static build's `guide.json`) is the `steppy-app-tours` skill, "A hosted guide inside the app".
+Mounting the player inside an app on a guide hosted by Steppy Cloud (the app origin to declare, public and unlisted guides only, and `@steppy/player` 0.11.1 or later for its screenshots) is the `steppy-app-tours` skill, "A hosted guide inside the app".
 
 The player's source lives in [`packages/player/`](../packages/player/). Build it once locally before running `steppy build` on a project that uses interactive mode:
 

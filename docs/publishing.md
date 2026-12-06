@@ -277,11 +277,12 @@ then sits in the app's code. **A private guide cannot be shown inside the app
 yet** (in the player or an iframe, it would need a third-party cookie): a link
 that opens it in a tab works at every level.
 
-The screenshot addresses in a static build's `guide.json` are relative to the
-guide's own page (`../assets/<slug>/…`), and the player resolves them against
-the page it is mounted in. Mounted in the app on a hosted `guide.json`, it
-loads the steps and asks the app's own origin for the screenshots, so for now
-open the guide's `H<role>/<slug>/interactive.html` in a tab instead.
+The screenshot addresses in a static build's `guide.json` are relative to it
+(`../assets/<slug>/…`). Since 0.11.1, `@steppy/player` resolves them against the
+address `guide.json` was read from (after any redirect), so a guide mounted in
+the app shows the screenshots Steppy Cloud serves. An older player resolves them
+against the app's page, which serves none: upgrade `@steppy/player` to 0.11.1 or
+later.
 
 ## Re-publishing and resuming
 

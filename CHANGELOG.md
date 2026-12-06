@@ -12,12 +12,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (the server route that signs a short-lived RS256, ES256 or EdDSA token and
   posts it to the guides' `-/auth`, help links, `login_url`, public keys or a
   JWKS URL, "Check a token"), "A hosted guide inside the app" (the app origin to
-  declare, public and unlisted guides only, and the relative screenshot
-  addresses of a static build's `guide.json`) and "Remote tours from a static
-  guide site" (one build id per deploy, the host's cache, no redirect, `_headers`
-  ignored by GitHub and GitLab Pages); `docs/publishing.md` and `docs/tours.md`
-  say the same, and the CI and author skills point there. Run `steppy update` in
-  a project to refresh its installed skills.
+  declare, public and unlisted guides only, and the player version that shows
+  its screenshots, under Fixed) and "Remote tours from a static guide site" (one
+  build id per deploy, the host's cache, no redirect, `_headers` ignored by
+  GitHub and GitLab Pages); `docs/publishing.md` and `docs/tours.md` say the
+  same, and the CI and author skills point there. Run `steppy update` in a
+  project to refresh its installed skills.
 
 ### Fixed
 - **`<steppy-guide>` mounted on a guide from another origin shows its

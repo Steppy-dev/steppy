@@ -401,6 +401,12 @@ Two vendor facts worth carrying:
   Control). That is the one place it beats GitHub's for this, and it is what makes
   publishing a run report viable for client work. It is a project setting, not something
   the pipeline can guarantee — check it before the first deploy.
+- **A guide site on Pages that also serves in-app tours** (the tours `guide` target, read
+  by the app as a remote manifest): each deploy holds the one build id it was built for,
+  so an app on an older build loses its remote tours when the site moves on; both hosts
+  ignore `_headers`, so the CORS answer is theirs (check it with `curl`); and the overlay
+  refuses redirects. Deploy the site with the app, or have the app bundle a fallback —
+  the `steppy-app-tours` skill, "Remote tours from a static guide site".
 
 Gate the deploy on the default branch either way: a report from every PR publishes work
 in progress, and fork PRs cannot get an id-token anyway.
@@ -693,6 +699,14 @@ config). An app reads its tours from
 `<base>-/tours/<channel>/{buildId}/tours.manifest.json` as the overlay's `manifest`
 (remote only: a bundled manifest of the same build pins the old hashes). The full page is
 `docs/publishing.md`.
+
+**Who reads what is published** is decided on the project's Guides page, not in CI: the
+production channel's access level (private by default, unlisted, public) and the app
+origins allowed to read across origins. Two things build on it, and both are code in the
+**app**, so the `steppy-app-tours` skill covers them: opening **private** guides to the
+app's own signed-in users (its server signs a short-lived token and hands the browser to
+the guides' `-/auth`), and showing a **public or unlisted** guide inside the app with
+`<steppy-guide>`. Neither changes the CI steps above.
 
 ---
 

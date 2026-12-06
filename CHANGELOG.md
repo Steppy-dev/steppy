@@ -6,6 +6,19 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **The skills and docs cover Steppy Cloud's hosting from the app's side.** The
+  `steppy-app-tours` skill gained "Private guides for the app's signed-in users"
+  (the server route that signs a short-lived RS256, ES256 or EdDSA token and
+  posts it to the guides' `-/auth`, help links, `login_url`, public keys or a
+  JWKS URL, "Check a token"), "A hosted guide inside the app" (the app origin to
+  declare, public and unlisted guides only, and the relative screenshot
+  addresses of a static build's `guide.json`) and "Remote tours from a static
+  guide site" (one build id per deploy, the host's cache, no redirect, `_headers`
+  ignored by GitHub and GitLab Pages); `docs/publishing.md` and `docs/tours.md`
+  say the same, and the CI and author skills point there. Run `steppy update` in
+  a project to refresh its installed skills.
+
 ## [0.11.0] - 2026-11-29
 
 **Publishing to Steppy Cloud.** This release adds `steppy publish`, the client

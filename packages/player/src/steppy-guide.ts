@@ -5,7 +5,9 @@
  * the full contract. Implementation notes:
  *
  * - Manifest is fetched lazily when ``src`` is set; cached in ``manifest``
- *   state. ``parseManifest`` does both JSON parsing and Zod validation.
+ *   state. ``parseManifest`` does both JSON parsing and Zod validation, then
+ *   ``resolveScreenshots`` makes every frame's address absolute against the
+ *   manifest's own URL, so a guide from another origin shows its own images.
  * - Coordinates flow capture-space → display-space at one point only:
  *   ``computeHotspotRect`` (which the cursor animator also uses via
  *   ``getDisplayScale``). Everything downstream — hotspot button, tooltip,
@@ -40,6 +42,7 @@ import {
 import { renderInlineMarkdown } from './ui/markdown.js';
 import { captureLayoutKey, resolveStepContent } from './manifest/content.js';
 import { parseManifest, type ParseError } from './manifest/parse.js';
+import { manifestBaseUrl, resolveScreenshots } from './manifest/urls.js';
 import type {
   Capture,
   CaptureContent,
@@ -402,7 +405,10 @@ export class SteppyGuide extends LitElement {
         this._emit('steppy:error', result.error);
         return;
       }
-      this.manifest = result.manifest;
+      // Screenshots are relative to the manifest, not to this page: resolved
+      // once here, so a guide mounted from another origin shows its own images.
+      const base = manifestBaseUrl(response.url, this.src, document.baseURI);
+      this.manifest = base ? resolveScreenshots(result.manifest, base) : result.manifest;
       // Default-fill locale/variant from the manifest if attrs weren't set.
       if (!this.locale || !this.manifest.locales.includes(this.locale)) {
         this.locale = this.manifest.defaultLocale;

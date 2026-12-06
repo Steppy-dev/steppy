@@ -31,6 +31,18 @@ The guide player is the package's main entry; the tour overlay is
 - `npm run typecheck` — `tsc --noEmit`.
 - Dev harness: `dist/` built, then open `dev/index.html`.
 
+## Screenshot addresses
+
+A frame's `screenshot` in `guide.json` is relative to the manifest, as a
+stylesheet's `url()` is to the stylesheet: a static build writes
+`../assets/<slug>/step-NN.png` beside `<slug>/guide.json`, the Angular target
+the root-relative `/assets/<role>/<slug>/step-NN.png`. The player resolves every
+address once, when the manifest loads (`src/manifest/urls.ts`), against the URL
+the manifest was read from (after any redirect), else `src` against the page.
+So an app can mount `<steppy-guide>` on a guide from another origin, served
+with CORS for the app's origin, and the screenshots come from the guide's
+origin; absolute addresses are kept as they are.
+
 ## Presentation templates
 
 The engine (step state, cursor animation, target highlighting, i18n,

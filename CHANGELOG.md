@@ -19,6 +19,19 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   say the same, and the CI and author skills point there. Run `steppy update` in
   a project to refresh its installed skills.
 
+### Fixed
+- **`<steppy-guide>` mounted on a guide from another origin shows its
+  screenshots.** A static build writes a frame's screenshot relative to
+  `guide.json` (`../assets/<slug>/…`), and the player put it on the `<img>` as
+  is, so it resolved against the page the player sits in: an app mounting a
+  hosted guide (Steppy Cloud, a guide site) loaded the steps and asked its own
+  origin for every image. The player now resolves each address once, when the
+  manifest loads, against the URL it was read from. Root-relative addresses (the
+  Angular target's `/assets/<role>/…`) land on the manifest's origin, absolute
+  ones are kept, and a static build's own `interactive.html`, which sits beside
+  `guide.json`, requests the same images as before. The fix is in
+  `@steppy/player` and in the `steppy-player.js` that `steppy build` copies.
+
 ## [0.11.0] - 2026-11-29
 
 **Publishing to Steppy Cloud.** This release adds `steppy publish`, the client

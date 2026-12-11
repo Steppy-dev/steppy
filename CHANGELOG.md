@@ -6,6 +6,45 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-11
+
+**A hosted guide inside the app shows its screenshots.** `<steppy-guide>`
+mounted on a guide from another origin (Steppy Cloud, a guide site) now reads
+the screenshots from the guide's address, and the skills and docs cover Steppy
+Cloud's hosting from the app's side: private guides for an app's signed-in
+users, a hosted guide in the app, remote tours from a static guide site. Nothing
+else changes: the generated suite is the one 0.11.0 writes (conftest generation
+1), so an upgrade needs no `steppy generate`, and every contract keeps its
+version. An app upgrades `@steppy/player` for the fix (and `@steppy/angular`,
+which pins the player's exact version, if it uses the adapter); a project runs
+`steppy update` for the skills.
+
+### Changed
+- **The skills and docs cover Steppy Cloud's hosting from the app's side.** The
+  `steppy-app-tours` skill gained "Private guides for the app's signed-in users"
+  (the server route that signs a short-lived RS256, ES256 or EdDSA token and
+  posts it to the guides' `-/auth`, help links, `login_url`, public keys or a
+  JWKS URL, "Check a token"), "A hosted guide inside the app" (the app origin to
+  declare, public and unlisted guides only, and the player version that shows
+  its screenshots, under Fixed) and "Remote tours from a static guide site" (one
+  build id per deploy, the host's cache, no redirect, `_headers` ignored by
+  GitHub and GitLab Pages); `docs/publishing.md` and `docs/tours.md` say the
+  same, and the CI and author skills point there. Run `steppy update` in a
+  project to refresh its installed skills.
+
+### Fixed
+- **`<steppy-guide>` mounted on a guide from another origin shows its
+  screenshots.** A static build writes a frame's screenshot relative to
+  `guide.json` (`../assets/<slug>/…`), and the player put it on the `<img>` as
+  is, so it resolved against the page the player sits in: an app mounting a
+  hosted guide (Steppy Cloud, a guide site) loaded the steps and asked its own
+  origin for every image. The player now resolves each address once, when the
+  manifest loads, against the URL it was read from. Root-relative addresses (the
+  Angular target's `/assets/<role>/…`) land on the manifest's origin, absolute
+  ones are kept, and a static build's own `interactive.html`, which sits beside
+  `guide.json`, requests the same images as before. The fix is in
+  `@steppy/player` and in the `steppy-player.js` that `steppy build` copies.
+
 ## [0.11.0] - 2026-11-29
 
 **Publishing to Steppy Cloud.** This release adds `steppy publish`, the client
@@ -1550,7 +1589,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/Steppy-dev/steppy/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Steppy-dev/steppy/compare/v0.9.2...v0.10.0

@@ -136,9 +136,153 @@ A project's hosting is created at its first publish, **private**, named from the
 project. Its level is a setting on the project's Guides page:
 
 - **Private** (the default): readers need a session, opened by the app's sign-in
-  handoff or by a Steppy user who can view the project.
+  hand-over ([below](#private-guides)) or by a Steppy user who can view the
+  project.
 - **Unlisted**: anyone with the secret link; never indexed.
-- **Public**: anyone, and indexable as far as the build allows.
+- **Public**: anyone, and indexable as far as the build allows. On a
+  self-hosted instance, anyone only when its operator lets anonymous visitors
+  in; otherwise a public guide needs a session too.
+
+<a id="private-guides"></a>
+
+## Private guides for the app's users
+
+Private access by JWT opens a project's private guides to the app's own
+signed-in users, each reading the sites of their roles, with no Steppy account.
+The app's **server** signs a short-lived token for its user and hands the
+browser to the guides; Steppy checks it with the app's **public** key, so it
+never holds a key able to sign one. It is set up on the "Private access" card
+of the project's Guides page.
+
+`H` is the project's guide address from that page; a site is one role (the
+build config's `role`), at `H<role>/`.
+
+1. A signed-in user follows a help link to a route on the app's server, such as
+   `/help/guides?return_to=<a page under H>`. A help link points at that route,
+   never at `H` directly, and is a full page load (a plain `href`).
+2. The route signs a token for the user its own session names and answers with
+   a page that auto-submits it by `POST` to `H-/auth`, with `return_to`. Answer
+   that page with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`;
+   under a Content-Security-Policy, give its inline script your nonce and add
+   the guides' origin to `form-action`.
+3. Steppy checks the token, spends it (a token works once), opens a reader
+   session on the guides' origin, and answers `303` to `return_to`, which must
+   be under `H` (anything else lands on `H`).
+4. When the session ends (8 hours by default, from 15 minutes to 24 hours, never
+   extended), or a reader arrives with none (a bookmark, a tour's "Open the
+   full guide" link), Steppy sends them to the project's **`login_url`** with
+   `return_to`. Point it at the same route; it must be on one of the project's
+   app origins.
+
+`GET H-/auth?token=…&return_to=…` works too, but leaves the token in the
+browser's history until it expires. To sign out of the guides with the app,
+send the browser to `H-/logout?return_to=<an app page>`.
+
+**The token** is a JWT signed with a key pair: **RS256** (RSA, 2048 bits or
+more), **ES256** (P-256) or **EdDSA** (Ed25519); `none` and the shared-secret
+algorithms (`HS256`…) are refused.
+
+| Claim | Rule |
+|---|---|
+| `iss` | Required: exactly the card's issuer (the app's address, or the identity provider's issuer) |
+| `aud` | Required: the card's audience, `steppy:<project id>` unless it sets another |
+| `sub` | Required: the user, 1 to 255 characters |
+| `iat`, `exp` | Required: `exp` at most the card's maximum age after `iat` (120 s by default, 600 s at most), 30 s of clock leeway |
+| `nbf`, `jti` | Optional; every token is single use either way |
+| Roles | The card's roles claim (`roles` by default, or a JSON Pointer such as `/realm_access/roles`): a list, or one space-separated string, named like the sites' roles |
+
+Put the key's `kid` in the header: a token without one is accepted only while
+the project trusts a single key.
+
+| Card setting | |
+|---|---|
+| Issuer, Audience | As in the claims above |
+| Keys | One to three public keys, each with its `kid` (a PEM public key or certificate, its base64, or a JWK), or a JWKS URL |
+| Roles claim | `roles`, or a JSON Pointer into nested claims |
+| Roles every reader may open | Sites every reader opens beside their own roles' |
+| Token's maximum age | 120 s by default, 600 s at most |
+| Session length | 8 hours by default, 15 minutes to 24 hours |
+| Sign-in address (`login_url`) | On one of the project's app origins |
+
+Changing the issuer, or turning private access off, ends every reader session;
+adding or rotating keys does not.
+
+**A JWKS URL** (the app's own, or an identity provider's) is fetched over https
+only, within 5 seconds, 64 KiB at most, with no redirect followed. It is kept
+for its `max-age` (between 5 minutes and 24 hours, 1 hour without one) and
+fetched again when a token names a `kid` the set lacks, at most once a minute:
+publish a new key there before signing with it. When the URL fails, the last
+good set serves for 24 hours past its expiry, then hand-overs are refused; open
+sessions are not affected. On the SaaS the URL must be reachable from the
+internet; a self-hosted instance takes any address it reaches. Pasted keys need
+no connection out.
+
+**An identity provider** can sign instead of the app when it issues tokens for
+Steppy's audience, short-lived, with the roles in a claim, and the app's server
+still sends one fresh token per hand-over:
+
+- **Keycloak**: issuer `https://<keycloak>/realms/<realm>` (no trailing slash),
+  JWKS `…/protocol/openid-connect/certs`, an *Audience* mapper adding
+  `steppy:<project id>` to the access token, roles claim `/realm_access/roles`
+  (or `/resource_access/<client>/roles`), an access-token lifespan of 2 minutes
+  or a maximum age to match.
+- **Auth0**: issuer `https://<tenant>.<region>.auth0.com/` (with its trailing
+  slash), JWKS `…/.well-known/jwks.json`, an API whose identifier is
+  `steppy:<project id>` with a 120-second token expiration, and the roles added
+  by a post-login Action under a namespaced claim (`https://example.com/roles`),
+  named on the card as `/https:~1~1example.com~1roles`.
+
+```js
+// Node, with jose: the route the help links and login_url point at.
+const token = await new SignJWT({ roles: req.user.roles })       // e.g. ['editor']
+  .setProtectedHeader({ alg: 'ES256', kid: 'invoice-app-1' })
+  .setIssuer('https://app.example.com')
+  .setAudience('steppy:<project id>')
+  .setSubject(String(req.user.id))
+  .setIssuedAt()
+  .setExpirationTime('60s')
+  .sign(await importPKCS8(process.env.STEPPY_GUIDES_KEY, 'ES256'));
+// Answer with an HTML form posting `token` and `return_to` to H-/auth,
+// submitted by script, with a <noscript> button.
+```
+
+**Check a token**, on the same card, runs every check on a pasted token and
+names the first that fails, without opening a session or spending it. A
+refused hand-over shows the reader a page naming the failed check, never the
+token.
+
+| The check says | Fix |
+|---|---|
+| `iat … in the future`, `expired` | The server's clock (30 s of leeway) |
+| `the token lives N s from iat to exp` | Shorten `exp`, or raise the maximum age (600 s at most) |
+| `single_use` | The same token was posted twice: sign one per click |
+| `no key with kid …` | Paste the key, or publish it in the JWKS |
+
+Never sign a long-lived or reused token, never put one in a URL that gets
+logged, and never use a shared secret: a key pair, its private half in the
+app's secrets only.
+
+## A hosted guide inside the app
+
+The `<steppy-guide>` player can read a guide's `guide.json`
+(`modes: ['interactive']`) from Steppy Cloud: `src="H<role>/<slug>/guide.json"`.
+That is a cross-origin read, so declare the app's origin on the Guides page
+(*App origins*: a scheme and a host, with its port when it is not the default).
+Steppy then answers the production channel's files with
+`Access-Control-Allow-Origin: <that origin>` (never `*`, never credentials) and
+`Vary: Origin`, at the public and unlisted levels; with no origin declared there
+is no CORS header. That limits which apps can read the files in a browser; it is
+not access control. An unlisted guide's address is under its secret link, which
+then sits in the app's code. **A private guide cannot be shown inside the app
+yet** (in the player or an iframe, it would need a third-party cookie): a link
+that opens it in a tab works at every level.
+
+The screenshot addresses in a static build's `guide.json` are relative to it
+(`../assets/<slug>/…`). Since 0.11.1, `@steppy/player` resolves them against the
+address `guide.json` was read from (after any redirect), so a guide mounted in
+the app shows the screenshots Steppy Cloud serves. An older player resolves them
+against the app's page, which serves none: upgrade `@steppy/player` to 0.11.1 or
+later.
 
 ## Re-publishing and resuming
 

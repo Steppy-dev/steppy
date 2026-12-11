@@ -200,7 +200,9 @@ targets:
 **`guide`** — `steppy build` (static target) republishes the canonical tree
 at `<site>/tours/<build-id>/`, for [remote mode](#remote). The build only copies
 it, after checking it: it must exist, be for the configured build id, and every
-file must still match its hash. Each build publishes its own id only. The
+file must still match its hash. Each build publishes its own id only, so an
+app on an older build loses its remote tours once the site is redeployed for a
+newer one (see [Remote tours from a static guide site](#remote-static)). The
 Angular build target cannot host tour files and warns instead.
 
 ```yaml
@@ -1051,6 +1053,43 @@ one, a same-origin proxy included.
 For a given build id the remote content equals the bundled content; remote
 mode exists to keep JSON out of the app bundle or to share one guide site.
 
+<a id="remote-static"></a>
+
+### Remote tours from a static guide site
+
+With the [`guide` target](#targets), the static site `steppy build` writes
+carries the tour files at `tours/<build-id>/`, so the host that serves the
+guides (GitHub Pages, GitLab Pages, Netlify…) can serve the tours too:
+`manifest="https://guide.example.com/tours/{buildId}/tours.manifest.json"`.
+What to know before relying on it:
+
+- **Each deploy holds one build id: its own.** `steppy build` empties its
+  output and copies the configured build id only. Once the site is deployed
+  for a newer build, an app still running the previous one asks for a build id
+  the site no longer has, and in remote only its tours stop loading
+  (`load-failed`). Deploy the site and the app together, or bundle a
+  `fallback-manifest` of the app's own build, which takes over on any remote
+  failure.
+- **The host's cache delays a fix.** The overlay revalidates a remote manifest
+  at every load (`cache: no-cache`), but reads a cross-origin tour file through
+  the browser's cache, under the host's cache headers. A fix deployed under the
+  same build id reaches a reader who already loaded that tour once the cached
+  copy expires; until then the old file no longer matches the manifest's hash,
+  and that load fails, or falls back to the bundled copy.
+- **No redirect.** Remote requests refuse redirects, so `manifest` must be the
+  final `https://` address, the one the site answers on directly (`curl -sI`
+  gives a 200, not a 301 or 302).
+- **CORS is the host's.** `steppy build` writes it into `_headers`, which
+  GitHub and GitLab Pages ignore: check the answer for your app's origin with
+  `curl` as shown under [CORS for public remote mode](#cors). Without an
+  `Access-Control-Allow-Origin` for the app (or `*`), every remote load fails.
+- **The tour text is public** wherever the site is: keep confidential data out
+  of `guide-text` and `tour-text`.
+
+Steppy Cloud points a channel at the tours of each build id instead, so an app
+still on the previous build keeps reading that build's tours while the next
+one is published ([docs/publishing.md](publishing.md)).
+
 ### Resume
 
 The current tour, step and entry params are kept in `sessionStorage`
@@ -1605,7 +1644,8 @@ test-id "invoice-title"): target-timeout: the overlay never found [data-testid="
 | `build` says the tours tree is missing | Run `steppy generate` or `steppy tours` first, with the same `build_id`. |
 | An E2E suite (not Steppy's) clicks into the overlay | Set `globalThis.__STEPPY_TOURS_DISABLED__ = true` in its browser contexts. |
 | CSP or Trusted Types errors at module load | See [Security](#csp). |
-| Remote mode always falls back | CORS on the guide host, the build id, or a hash mismatch after a line-ending conversion. |
+| Remote mode always falls back | CORS on the guide host, a redirect on the way, the build id, or a hash mismatch after a line-ending conversion. |
+| Remote tours from a static guide site stop after the site is redeployed | The site holds a newer build id only. Deploy the site with the app, or bundle a `fallback-manifest` of the app's build ([Remote tours from a static guide site](#remote-static)). |
 | Buttons in English around Spanish (or other) text | The overlay ships buttons in en, fr, nl and de only; set the host's `strings` for that language (`chrome-strings-missing`). See [Localization](#localization). |
 | The tour stays in the old language after the app switches | Set the host's `locale` on every switch, or keep `<html lang>` current and `locale` unset. |
 | `steppy tours --check` fails in CI | The committed `app-assets` copy is older than the scenarios: run `steppy tours` and commit the result. A differing build id alone never fails the check. |

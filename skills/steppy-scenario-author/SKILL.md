@@ -1580,6 +1580,8 @@ The player is a single Lit web component (`<steppy-guide>`) with:
 - **Events** (CustomEvent, `composed: true`) — `steppy:ready`, `steppy:step`, `steppy:hotspot {target:'correct'|'miss'}`, `steppy:locale`, `steppy:variant`, `steppy:complete`, `steppy:error`
 - Built-in chrome (progress, restart, locale + variant switchers) and keyboard a11y (`Enter`/`Space` on focused hotspot, `←`/`→` review nav)
 
+Mounting the player inside an app on a guide hosted by Steppy Cloud (the app origin to declare, public and unlisted guides only, and `@steppy/player` 0.11.1 or later for its screenshots) is the `steppy-app-tours` skill, "A hosted guide inside the app".
+
 The player's source lives in [`packages/player/`](../packages/player/). Build it once locally before running `steppy build` on a project that uses interactive mode:
 
 ```bash
@@ -1829,7 +1831,7 @@ tours:
       path: ../invoice-app/public/tours  # a folder the app serves: tours.manifest.json + <tour-id>.<locale>.json
 ```
 
-Also available: `locales` / `default_locale` (default: the project's), `test_id_attribute` (default `data-testid`, `data-*` only), `layouts` (see the rules below) and `replay` (default `true`). A `- type: guide` target makes the static `steppy build` republish the tour files at `<site>/tours/<build-id>/`.
+Also available: `locales` / `default_locale` (default: the project's), `test_id_attribute` (default `data-testid`, `data-*` only), `layouts` (see the rules below) and `replay` (default `true`). A `- type: guide` target makes the static `steppy build` republish the tour files at `<site>/tours/<build-id>/`, for the configured build id only: each deploy of the site serves that one id, so an app on an older build loses its remote tours when the site moves on (serving tours from GitHub or GitLab Pages: the `steppy-app-tours` skill, "Remote tours from a static guide site").
 
 ### Opting a scenario in
 

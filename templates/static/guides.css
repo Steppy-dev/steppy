@@ -426,6 +426,123 @@ a.steppy-site-title:hover {
     font-weight: 500;
 }
 
+/* ── Next guides ("Up next", from the scenario's `next:` list) ───────── */
+
+.steppy-next-guides {
+    max-width: 900px;
+    margin: 16px auto 0;
+    line-height: 1.5;
+}
+
+.steppy-next-guides[hidden],
+.steppy-video-next[hidden] {
+    display: none;
+}
+
+.steppy-next-guides-heading {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.steppy-next-guides-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    background: #ffffff;
+    border: 1px solid #e1e4e8;
+    border-left: 4px solid #3498db;
+    border-radius: 6px;
+    color: #2c3e50;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.steppy-next-guides-main:hover {
+    border-color: #3498db;
+    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.12);
+}
+
+.steppy-next-guides a:focus-visible {
+    outline: 3px solid #3498db;
+    outline-offset: 2px;
+}
+
+.steppy-next-guides-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.steppy-next-guides-title {
+    display: block;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.steppy-next-guides-description {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+    color: #555;
+}
+
+.steppy-next-guides-arrow {
+    flex-shrink: 0;
+    font-size: 22px;
+    line-height: 1;
+    color: #3498db;
+}
+
+.steppy-next-guides-more {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.steppy-next-guides-more a {
+    color: #2980b9;
+}
+
+/* As wide as the player it sits under. */
+.steppy-video-shell > .steppy-next-guides {
+    max-width: none;
+}
+
+/* Over the picture at the end of a video. The bottom strip is left to the
+   native controls, so the reader can still replay or leave full screen. */
+.steppy-video-frame {
+    position: relative;
+}
+
+.steppy-video-next {
+    position: absolute;
+    inset: 0 0 64px;
+    display: flex;
+    overflow: auto;
+    padding: 16px;
+    box-sizing: border-box;
+    border-radius: 8px 8px 0 0;
+    background: rgba(15, 23, 42, 0.72);
+}
+
+.steppy-video-next .steppy-next-guides {
+    width: 100%;
+    max-width: 520px;
+    margin: auto;
+    padding: 20px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
 /* ── Guide content (mirrors guide.fragment.html.j2 inline styles) ───── */
 
 .steppy-guide {
@@ -616,6 +733,7 @@ a.steppy-site-title:hover {
     .steppy-layout-switch,
     .steppy-mode-links,
     .steppy-onboarding-strip,
+    .steppy-next-guides,
     .steppy-pdf-link,
     .steppy-site-footer {
         display: none !important;
@@ -674,6 +792,20 @@ a.steppy-site-title:hover {
         width: 30px;
         height: 30px;
         font-size: 16px;
+    }
+
+    /* A small picture has no room for the whole list, which is right below it. */
+    .steppy-video-next {
+        inset: 0 0 48px;
+        padding: 8px;
+    }
+
+    .steppy-video-next .steppy-next-guides {
+        padding: 12px;
+    }
+
+    .steppy-video-next .steppy-next-guides-more {
+        display: none;
     }
 }
 {% if text_styles_css %}

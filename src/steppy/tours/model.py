@@ -116,6 +116,7 @@ class CompiledTour:
     titles: dict[str, str]  # locale -> tour title
     step_texts: dict[str, list[tuple[Optional[str], Optional[str]]]]  # locale -> [(title, text)] per step
     guide_urls: dict[str, str]  # locale -> guideUrl (absent when no guide link)
+    next: tuple[str, ...] = ()  # ids of the tours to suggest at the end
 
 
 @dataclass

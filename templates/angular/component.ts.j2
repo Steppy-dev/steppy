@@ -8,14 +8,21 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { SelectButtonModule } from 'primeng/selectbutton';
 {% endif %}
-{% if onboarding_strip %}
+{% if onboarding_strip and honour_mode %}
+import { ActivatedRoute, RouterLink } from '@angular/router';
+{% elif onboarding_strip %}
 import { RouterLink } from '@angular/router';
+{% elif honour_mode %}
+import { ActivatedRoute } from '@angular/router';
 {% endif %}
 {% if has_interactive %}
 import { {{ class_name }}InteractiveComponent } from './{{ slug }}-interactive.component';
 {% endif %}
 {% if has_video %}
 import { {{ class_name }}VideoComponent } from './{{ slug }}-video.component';
+{% endif %}
+{% if next_guides %}
+import { NextGuidesComponent, type NextGuide } from '../_next/next-guides.component';
 {% endif %}
 import { CONTENT, STEPS, TIMINGS } from './{{ slug }}.content';
 {% if has_multiple_layouts %}
@@ -39,6 +46,15 @@ function initialLayout(): string {
 }
 {% endif %}
 
+{% if honour_mode %}
+// The rendering to start on. A link from another guide names the one its
+// reader was using (?mode=); anything else starts on this guide's first mode.
+function initialMode(route: ActivatedRoute): string {
+  const wanted = route.snapshot.queryParamMap.get('mode');
+  return wanted && {{ modes | tojson }}.includes(wanted) ? wanted : '{{ default_mode }}';
+}
+
+{% endif %}
 // Stepbystep cursor animation. The guide HTML is injected via [innerHTML], and
 // the browser never runs <script> tags inserted that way — so the cursor
 // driver is loaded here (once per page, like the interactive player bundle)
@@ -103,6 +119,9 @@ function scheduleAfterRender(cb: () => void): void {
 {% if has_video %}
     {{ class_name }}VideoComponent,
 {% endif %}
+{% if next_guides %}
+    NextGuidesComponent,
+{% endif %}
   ],
   template: `
 {% if onboarding_strip %}
@@ -151,6 +170,9 @@ function scheduleAfterRender(cb: () => void): void {
 {% if has_interactive or has_video %}
     @if (selectedMode() === 'stepbystep') {
       <div [innerHTML]="trustedHtml()"></div>
+{% if next_guides %}
+      <app-guide-next-guides [guides]="nextGuides" />
+{% endif %}
     }
 {% if has_interactive %}
     @if (selectedMode() === 'interactive') {
@@ -164,6 +186,9 @@ function scheduleAfterRender(cb: () => void): void {
 {% endif %}
 {% else %}
     <div [innerHTML]="trustedHtml()"></div>
+{% if next_guides %}
+    <app-guide-next-guides [guides]="nextGuides" />
+{% endif %}
 {% endif %}
   `,
   encapsulation: ViewEncapsulation.None,
@@ -207,12 +232,18 @@ export class {{ class_name }}Component {
 {% else %}
   readonly selectedLayout = signal<string>('{{ default_layout }}');
 {% endif %}
-{% if has_multiple_modes %}
+{% if honour_mode %}
+  selectedMode = signal(initialMode(inject(ActivatedRoute)));
+{% elif has_multiple_modes %}
   selectedMode = signal('{{ default_mode }}');
 {% else %}
   selectedMode = signal('stepbystep');
 {% endif %}
 
+{% if next_guides %}
+  readonly nextGuides: NextGuide[] = {{ next_guides | tojson(indent=2) | indent(2) }};
+
+{% endif %}
   readonly trustedHtml = computed(() => {
     const byLayout = CONTENT[this.selectedLocale()] ?? {};
     const layoutKey = this.selectedLayout();

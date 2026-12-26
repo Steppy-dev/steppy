@@ -5,6 +5,7 @@
  */
 
 import { baseStyles } from './base-styles.js';
+import { nextGuidesStyles } from './controls.js';
 import * as inline from './inline.js';
 import * as overlay from './overlay.js';
 import * as sidebar from './sidebar.js';
@@ -38,6 +39,10 @@ export function isTemplateId(value: unknown): value is TemplateId {
 }
 
 /** Aggregated styles for the component's ``static styles``. */
-export const templateStyles = [baseStyles, ...Object.values(TEMPLATES).map((m) => m.styles)];
+export const templateStyles = [
+  baseStyles,
+  nextGuidesStyles,
+  ...Object.values(TEMPLATES).map((m) => m.styles),
+];
 
-export type { TemplateContext, TemplateId, StepView, TemplateModule } from './types.js';
+export type { NextGuideView, TemplateContext, TemplateId, StepView, TemplateModule } from './types.js';

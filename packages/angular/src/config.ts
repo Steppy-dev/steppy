@@ -1,5 +1,5 @@
 import { InjectionToken, type Signal } from '@angular/core';
-import type { TargetClickMode, TourAppearance, TourNavigate, TourSource, TourStringOverrides, TourTheme } from '@steppy/player/tour';
+import type { NextCardMode, TargetClickMode, TourAppearance, TourNavigate, TourSource, TourStringOverrides, TourTheme } from '@steppy/player/tour';
 
 /**
  * Where the tours' language comes from. A string or a signal is used as is; a
@@ -42,6 +42,12 @@ export interface SteppyToursConfig {
    * ``'next'`` (it advances instead) or ``'block'`` (it does nothing).
    */
   infoTargetClick?: TargetClickMode;
+  /**
+   * What follows a tour whose scenario lists ``next`` tours: ``'auto'`` (the
+   * overlay's default) shows a card offering them, ``'off'`` nothing — show your
+   * own from ``tourComplete``'s ``next``, the ids of the tours that can start.
+   */
+  nextCard?: NextCardMode;
   /** Supply tour files yourself; see the overlay's ``source`` property. */
   source?: TourSource | null;
   /** The tours' language. Default: ``<html lang>``. */

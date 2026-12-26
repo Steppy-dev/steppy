@@ -114,7 +114,10 @@ describe('SteppyTours state', () => {
     expect([tours.active(), tours.lastError()]).toEqual([true, late]);
     emit(overlay, 'tour-offpath', { ...step, reason: 'target-lost' });
     expect(tours.active()).toBe(true);
-    emit(overlay, 'tour-complete', { ...META, total: 5 });
+    emit(overlay, 'tour-complete', { ...META, total: 5, next: [] });
+    expect([tours.active(), tours.current()]).toEqual([false, null]);
+    // Picked on the end card: no tour runs until the next one reports its start.
+    emit(overlay, 'tour-next', { ...META, nextTourId: 'send-invoice' });
     expect([tours.active(), tours.current()]).toEqual([false, null]);
 
     emit(overlay, 'tour-start', { ...META, total: 5, source: 'bundled', resumed: false, entryNavigated: false });
@@ -131,6 +134,7 @@ describe('SteppyTours state', () => {
       'tour-error',
       'tour-offpath',
       'tour-complete',
+      'tour-next',
       'tour-start',
       'tour-error',
       'tour-start',

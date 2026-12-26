@@ -16,6 +16,7 @@ const TOUR: TourFile = {
   title: 'Create',
   guideUrl: null,
   entry: { route: '/invoices' },
+  next: [],
   steps: [step('a', 'click'), step('b', 'input'), step('c', 'change'), step('d', 'manual')],
 };
 

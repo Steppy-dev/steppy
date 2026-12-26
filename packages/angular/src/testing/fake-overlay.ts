@@ -27,6 +27,7 @@ export const HOST_PROPS = [
   'theme',
   'appearance',
   'infoTargetClick',
+  'nextCard',
 ] as const;
 
 export interface Recorded {

@@ -26,7 +26,14 @@ from ..captures import DEFAULT_GUIDES_DIR, DEFAULT_SCREENSHOTS_DIR, resolve_outp
 from ..contracts.tours import TourDataInvalid
 from ..models import SteppyConfig, Scenario
 from ..naming import TOURS_MANIFEST_FILENAME
-from ..parser import ParseError, parse_scenario_file, validate_scenario_layouts, validate_scenario_roles
+from ..next_guides import scenario_slugs_in
+from ..parser import (
+    ParseError,
+    parse_scenario_file,
+    validate_scenario_layouts,
+    validate_scenario_next,
+    validate_scenario_roles,
+)
 from .compiler import compile_tours, opted_in
 from .diagnostics import Diagnostic, sort_diagnostics
 from .emit import (
@@ -144,10 +151,12 @@ def prepare_tours(
             by_slug.setdefault(s.slug, s)
 
     roles, layouts = set(config.apps), set(config.screenshot.layouts)
+    slugs = scenario_slugs_in(scenarios_dir) | set(by_slug)
     for s in opted_in(list(by_slug.values()), settings):
         if selected_slugs is not None and s.slug in selected_slugs:
             continue  # the caller already validated the selection
-        for problem in validate_scenario_roles(s, roles) + validate_scenario_layouts(s, layouts):
+        problems = validate_scenario_roles(s, roles) + validate_scenario_layouts(s, layouts)
+        for problem in problems + validate_scenario_next(s, slugs):
             diags.append(_err("scenario-unreadable", f"{problem}", scenario=s.slug))
 
     result = compile_tours(list(by_slug.values()), settings)

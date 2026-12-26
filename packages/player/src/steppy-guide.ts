@@ -42,7 +42,7 @@ import {
 import { renderInlineMarkdown } from './ui/markdown.js';
 import { captureLayoutKey, resolveStepContent } from './manifest/content.js';
 import { parseManifest, type ParseError } from './manifest/parse.js';
-import { manifestBaseUrl, resolveScreenshots } from './manifest/urls.js';
+import { manifestBaseUrl, resolveNext, resolveScreenshots } from './manifest/urls.js';
 import type {
   Capture,
   CaptureContent,
@@ -58,7 +58,8 @@ import {
   TEMPLATES,
   templateStyles,
 } from './templates/index.js';
-import type { StepView, TemplateContext, TemplateId } from './templates/types.js';
+import type { NextGuideView, StepView, TemplateContext, TemplateId } from './templates/types.js';
+import { lookupLocale } from './ui/strings.js';
 
 const CURSOR_MODE_VALUES: readonly CursorMode[] = ['arrow', 'hotspot', 'off'];
 function isCursorMode(value: unknown): value is CursorMode {
@@ -213,7 +214,7 @@ export class SteppyGuide extends LitElement {
     // and replay so the new screenshot + cursor render. Skipped on the initial
     // variant set during manifest load (handled by _restartFromStart).
     if (changed.has('variant') && this.manifest && !changed.has('manifest')) {
-      this.currentFrameIndex = 0;
+      this.currentFrameIndex = this.completed ? this._lastFrameIndex() : 0;
       this.currentTargetIndex = 0;
       this.waitingForInput = false;
       this.hotspotRect = null;
@@ -302,6 +303,7 @@ export class SteppyGuide extends LitElement {
     // swaps, both of which can shorten the rail and strand the active row.
     if (
       changed.has('currentStepIndex') ||
+      changed.has('completed') ||
       changed.has('_activeTemplate') ||
       changed.has('stageSize')
     ) {
@@ -313,10 +315,13 @@ export class SteppyGuide extends LitElement {
    *  and scrolls its timeline internally, so on a long guide ``next()`` would
    *  otherwise advance to a row below the fold. ``block: 'nearest'`` scrolls the
    *  minimum needed, which also means it does nothing when the row is already
-   *  visible — including in the templates that have no timeline at all. */
+   *  visible — including in the templates that have no timeline at all. At the
+   *  end no row is current: the suggestions under the last one take over. */
   private _scrollActiveRowIntoView(): void {
     if (this._activeTemplate !== 'sidebar') return;
-    const row = this.renderRoot.querySelector<HTMLElement>('.steppy-step--current');
+    const row = this.renderRoot.querySelector<HTMLElement>(
+      this.completed ? '.steppy-step .steppy-next-guides' : '.steppy-step--current',
+    );
     // happy-dom (and older browsers) may not implement scrollIntoView.
     if (typeof row?.scrollIntoView !== 'function') return;
     row.scrollIntoView({ block: 'nearest' });
@@ -407,8 +412,12 @@ export class SteppyGuide extends LitElement {
       }
       // Screenshots are relative to the manifest, not to this page: resolved
       // once here, so a guide mounted from another origin shows its own images.
+      // The suggestions' addresses follow the same rule.
       const base = manifestBaseUrl(response.url, this.src, document.baseURI);
-      this.manifest = base ? resolveScreenshots(result.manifest, base) : result.manifest;
+      this.manifest = resolveNext(
+        base ? resolveScreenshots(result.manifest, base) : result.manifest,
+        base,
+      );
       // Default-fill locale/variant from the manifest if attrs weren't set.
       if (!this.locale || !this.manifest.locales.includes(this.locale)) {
         this.locale = this.manifest.defaultLocale;
@@ -500,6 +509,13 @@ export class SteppyGuide extends LitElement {
     return this._captureFor(step, this.locale)?.frames[this.currentFrameIndex] ?? null;
   }
 
+  /** Index of the current step's last frame in the active locale and layout. */
+  private _lastFrameIndex(): number {
+    const step = this._currentStep();
+    const capture = step && this.locale ? this._captureFor(step, this.locale) : null;
+    return Math.max(0, (capture?.frames.length ?? 1) - 1);
+  }
+
   private _currentTargetBbox(): import('./cursor/types.js').Bbox | null {
     const frame = this._currentFrame();
     if (!frame || !frame.cursor) return null;
@@ -576,6 +592,12 @@ export class SteppyGuide extends LitElement {
     if (this.autoAdvanceTimer !== null) {
       clearTimeout(this.autoAdvanceTimer);
       this.autoAdvanceTimer = null;
+    }
+    // Changing the language, layout or cursor of a finished guide redraws its
+    // last capture; it does not play that step, and complete the guide, again.
+    if (this.completed) {
+      this.animator?.hide();
+      return;
     }
     const frame = this._currentFrame();
     if (!frame) return;
@@ -668,7 +690,12 @@ export class SteppyGuide extends LitElement {
       this._goToStep(this.currentStepIndex + 1, { reason: 'next' });
       return;
     }
-    // End of guide
+    // End of guide. "Next" can get here while the cursor is still on its way:
+    // drop that run, or it would light up the last hotspot of a finished guide.
+    this.playToken += 1;
+    this.waitingForInput = false;
+    this.hotspotRect = null;
+    this.tooltipPlacement = null;
     this.completed = true;
     this.animator?.hide();
     this._emit('steppy:complete', {
@@ -752,6 +779,29 @@ export class SteppyGuide extends LitElement {
 
   private _onImgLoad = (): void => {
     this._recomputeHotspot();
+  };
+
+  /**
+   * A pick among the suggestions. The host hears it first and may cancel it to
+   * navigate itself (a router, a modal); otherwise the browser follows the link.
+   * A click meant for a new tab or window is the browser's alone.
+   */
+  private _onNextGuide = (guide: NextGuideView, ev: MouseEvent): void => {
+    if (guide.href !== null && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) return;
+    const proceed = this.dispatchEvent(
+      new CustomEvent('steppy:next', {
+        detail: {
+          slug: this.manifest?.slug ?? '',
+          nextSlug: guide.slug,
+          locale: this.locale,
+          href: guide.href,
+        },
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    if (!proceed) ev.preventDefault();
   };
 
   private _emit(name: string, detail: unknown): void {
@@ -859,8 +909,10 @@ export class SteppyGuide extends LitElement {
     if (!this.manifest) return [];
     return this.manifest.steps.map((s): StepView => {
       const i0 = s.index - 1;
+      // Once the guide is completed no step is current any more: the last one
+      // is done like the others.
       const status: StepView['status'] =
-        i0 < this.currentStepIndex
+        i0 < this.currentStepIndex || (this.completed && i0 === this.currentStepIndex)
           ? 'completed'
           : i0 === this.currentStepIndex
             ? 'current'
@@ -878,6 +930,25 @@ export class SteppyGuide extends LitElement {
         reachable: i0 <= this.maxReachedStepIndex,
       };
     });
+  }
+
+  /** The manifest's suggestions in ``locale``. A text or address missing in that
+   *  language falls back to the guide's default one, then to any: a suggestion
+   *  in another language is still worth showing. */
+  private _buildNextGuides(locale: string): NextGuideView[] {
+    const manifest = this.manifest;
+    const pick = <T>(byLocale: Record<string, T> | null): T | null => {
+      if (!byLocale) return null;
+      const keys = Object.keys(byLocale).filter((key) => byLocale[key]);
+      const key = lookupLocale(keys, locale) ?? lookupLocale(keys, manifest!.defaultLocale) ?? keys[0];
+      return key === undefined ? null : (byLocale[key] ?? null);
+    };
+    return (manifest?.next ?? []).map((guide) => ({
+      slug: guide.slug,
+      title: pick(guide.title) ?? guide.slug ?? '',
+      description: pick(guide.description) ?? '',
+      href: pick(guide.href),
+    }));
   }
 
   /** Display-only duration estimate (~8s/step). Never feeds the play loop. */
@@ -903,6 +974,8 @@ export class SteppyGuide extends LitElement {
       ui,
       waitingForInput: this.waitingForInput,
       completed: this.completed,
+      nextGuides: this._buildNextGuides(locale),
+      onNextGuide: this._onNextGuide,
       onNext: () => this.next(),
       onPrev: () => this.prev(),
       onRestart: () => this.restart(),

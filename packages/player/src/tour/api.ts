@@ -20,6 +20,9 @@ export interface TourStartOptions {
   step?: string;
 }
 
+/** What follows a finished tour that has ``next`` tours: the end card, or nothing (the app reads ``tour-complete``). */
+export type NextCardMode = 'auto' | 'off';
+
 export interface TourPosition {
   tourId: string;
   stepId: string;
@@ -63,6 +66,8 @@ export interface TourHostApi {
   appearance: TourAppearance;
   /** What a click on an information step's target does when its tour file does not say: ``pass`` (default), ``next``, ``block``. */
   infoTargetClick: TargetClickMode;
+  /** After a tour that has ``next`` tours: a card offering them (``auto``, the default) or nothing (``off``). */
+  nextCard: NextCardMode;
   /** Start a tour. Resolves true once it started; never rejects. */
   start(tourId: string, options?: TourStartOptions): Promise<boolean>;
   stop(reason?: string): void;

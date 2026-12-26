@@ -343,6 +343,49 @@ another element with no `tour-hold` is the `hover-collapse-risk` warning.
 moves to the popover's Next button. For that, keep the menu open from the app
 while a tour runs (see the `steppy-app-tours` skill, "Hover menus").
 
+<a id="next"></a>
+
+### After the last step
+
+A tour closes when it is done. To suggest what to follow, list scenarios in the
+frontmatter's `next:` (1 to 3, the main one first), the same list the guides
+use:
+
+```yaml
+next:
+  - send-invoice                         # another scenario, by file name
+  - scenario: remove-inactive-customers
+    title: {en: Tidy up the customers, fr: Trier les clients}   # guides only
+```
+
+The tour file then carries `next`, the ids of those scenarios' tours, and the
+overlay ends on a small card: "Up next", one button per tour, and **Close**.
+Picking one starts it, on its entry route when it has one. Escape and Close
+dismiss the card. By then the tour is over: `tour-complete` has fired, once, at
+the same moment as without a card, and closing the card reports nothing.
+
+The titles come from the tours manifest, so the card shows the tour's own title;
+an entry's `title` and `description` are for the guides. The card leaves out:
+
+- a scenario with no tour (`next-no-tour`), and a `url:` entry: both belong to
+  the guides, a tour never sends the user out of the app;
+- a tour of another role (`next-other-role`);
+- an id the manifest does not have, for example with a partial set of tours;
+- a tour whose entry needs a `:param` this one was not started with
+  (`next-params-missing`). When both have it, the value is passed on, so
+  `/invoices/:invoiceId` opens the same invoice.
+
+With nothing left to offer, the tour closes as before. To show your own ending,
+set `nextCard` to `off` and read the ids in `tour-complete`:
+
+```js
+host.nextCard = 'off';
+host.addEventListener('tour-complete', (e) => offer(e.detail.next)); // ['send-invoice']
+```
+
+`host.start(id)` may be called from that listener. The [CI replay](#ci-replay) turns the
+card off by itself, so it never covers what the steps after the tour click.
+
 <a id="info-target-click"></a>
 **Clicks on an information step's target.** An information step (one that
 advances on `manual`: an assertion with text, or a step with
@@ -658,7 +701,10 @@ left out.
 | `app-url-unresolved` | warning | `apps.<role>.url` or `tours.guide_base_url` still holds an unset `${VAR}` at compile time | Set the variable where you compile |
 | `layout-media-overlap` | warning | Two layout queries match the same width | Make the queries disjoint |
 | `app-assets-skipped` | warning | The app-assets folder's parent is missing (`generate` only) | Check out the app, or ignore in scenario-only CI |
+| `next-other-role` | warning | A `next:` scenario's tour is for another role | Link a tour of this role; the guides may still link the other |
+| `next-params-missing` | warning | A `next:` tour's entry route has a `:param` this tour's entry does not | Pass the param to `start()` for this tour too, or link another tour |
 | `no-tours` | warning | Tours are enabled but no scenario opts in | Add `tour: true` to a scenario |
+| `next-no-tour` | info | A `next:` scenario has no tour: the guides link it, the end card does not | Add `tour: true` to it if it should be offered |
 | `step-skipped` | info | A step inference leaves out (a hover, a wait, `tour: skip`, …) | — |
 | `conditional-skipped` | info | A `when:`/`optional:` step, left out | — |
 | `gate-dropped` | info | A check whose selector is not a test-id, so the next step does not wait for it | Point the check at a test-id |
@@ -831,6 +877,7 @@ One file per tour and locale:
 | `targetClick` | `pass`, `next` or `block`, on a targeted `manual` step only, and only when `tour-target-click` or `tours.info_target_click` set it. Absent: the host's `infoTargetClick`. |
 | `advance.on` | `click`, `input`, `change`, `visible`, `manual`. |
 | `guideUrl` | The "Open the full guide" link, on `guide_base_url`'s origin only. |
+| `next` | The tours to suggest at the end: 1 to 3 ids, the main one first. Present only when the scenario's `next:` leads to one (see [After the last step](#next)). An overlay older than the field ignores it. |
 
 Files are canonical: sorted keys, two-space indent, UTF-8, LF line endings, a
 trailing newline and no timestamp, so the same scenarios always produce the
@@ -949,6 +996,7 @@ copies need.
 | `appearance` | `appearance` | `dark` | Default palette: `dark`, `light`, or `auto` (follows `prefers-color-scheme`). See [Theming](#theming). |
 | `theme` | — | — | `--steppy-tour-*` values as camelCase keys, set on the element. See [Theming](#theming). |
 | `infoTargetClick` | `info-target-click` | `pass` | What a click on an information step's target does when its tour file does not say: `pass`, `next` or `block`. See [Clicks on an information step's target](#info-target-click). |
+| `nextCard` | `next-card` | `auto` | `auto` shows the end card of a tour that has [`next` tours](#next); `off` leaves it to the app, which reads their ids in `tour-complete`. |
 
 Methods:
 
@@ -982,6 +1030,7 @@ type declarations:
 | `TOUR_EVENTS`, `TourEventDetailMap`, `TOUR_ERROR_REASONS`, `TOUR_PARTS` | Event names and details, error reasons, `::part` names. |
 | `TOUR_HOST_TAG`, `TOURS_KILL_SWITCH_GLOBAL` | `steppy-tour-host` and `__STEPPY_TOURS_DISABLED__`. |
 | `TourHostApi`, `TourStartOptions`, `TourPosition`, `TourNavigate`, `TourSource`, … | Types for adapters. |
+| `NextCardMode` | The type of `nextCard`. |
 | `ADVANCE_KINDS`, `PLACEMENTS`, `TARGET_CLICK_MODES`, `TOUR_SCHEMA_VERSION` | Contract vocabulary. |
 
 ### Events
@@ -994,7 +1043,8 @@ types):
 |---|---|
 | `tour-start` | `tourId, buildId, locale, total, source` (`bundled`/`remote`/`custom`)`, resumed, entryNavigated` |
 | `tour-step` | `tourId, buildId, locale, stepId, testId, index, total, advance, reason` (`start`/`advance`/`jump`/`skip`/`resume`/`recovered`) |
-| `tour-complete` | `tourId, buildId, locale, total` |
+| `tour-complete` | `tourId, buildId, locale, total, next` (ids of the tours that can follow, `[]` without any; filled with `nextCard: 'off'` too) |
+| `tour-next` | `tourId, buildId, locale, nextTourId`: the user picked a tour on the end card. Its `tour-start` follows. |
 | `tour-dismiss` | `…, stepId, testId, index, total, via` (`close`/`escape`/`end`/`api`/`replaced`/`disabled`)`, reason?` |
 | `tour-offpath` | `…, stepId, testId, index, total, reason: "target-lost"` |
 | `tour-error` | `reason, fatal, message`, and when known `tourId, stepId, testId, kind` (`target`/`waitFor`)`, missing, issues` |
@@ -1150,8 +1200,8 @@ inject(SteppyTours).start('send-invoice', { params: { invoiceId: 1001 } });
 
 | API | What |
 |---|---|
-| `provideSteppyTours(config)` | In the root providers. `fallbackManifest`, `manifest`, `buildId`, `guideOrigin`, `targetTimeout`, `baseZIndex`, `disabled`, `strings`, `source`, `infoTargetClick` as on the [host](#host-api); `locale`: a string, a signal, or a function run once in an injection context that returns either; `navigate`: `'router'` (default), `'document'` or your own function; `readyTimeout` (10 s). |
-| `<steppy-tours>` | The overlay, placed once in the shell. Its inputs override the config. Outputs `tourStart`, `tourStep`, `tourComplete`, `tourDismiss`, `tourOffpath` and `tourError` carry the [event details](#events). |
+| `provideSteppyTours(config)` | In the root providers. `fallbackManifest`, `manifest`, `buildId`, `guideOrigin`, `targetTimeout`, `baseZIndex`, `disabled`, `strings`, `source`, `infoTargetClick`, `nextCard` as on the [host](#host-api); `locale`: a string, a signal, or a function run once in an injection context that returns either; `navigate`: `'router'` (default), `'document'` or your own function; `readyTimeout` (10 s). |
+| `<steppy-tours>` | The overlay, placed once in the shell. Its inputs override the config. Outputs `tourStart`, `tourStep`, `tourComplete`, `tourNext`, `tourDismiss`, `tourOffpath` and `tourError` carry the [event details](#events). |
 | `SteppyTours` | `start(id, {params, step})` waits for the overlay to mount and load (up to `readyTimeout`), lets the last call win, and resolves `false` — never rejects — when a tour cannot start. `stop(reason)`, `next()`; signals `active`, `current`, `lastError`; `events`, an Observable delivered inside the zone. |
 | `steppyTourStart` | `<button steppyTourStart="create-invoice" [steppyTourParams]="…" steppyTourStep="…">` starts a tour on click. |
 
@@ -1361,6 +1411,8 @@ host.strings = {
 | `close` | Close the tour | The × button's accessible name |
 | `skipStep` | Skip this step | "Can't find" fallback |
 | `endTour` | End the tour | "Can't find" fallback |
+| `nextUp` | Up next | The end card's heading |
+| `closeCard` | Close | The end card's button |
 | `resume` | Resume tour | The paused pill |
 | `paused` | Tour paused | The paused pill's label and announcement |
 | `dialogLabel` | Guided tour | The popover's accessible name when a step has no title |
@@ -1458,7 +1510,8 @@ file can never carry a style.
 The defaults meet WCAG AA; keep that when you override them. Every visible
 piece is a `::part()`: `layer`, `spotlight`, `bubble`, `title`, `body`,
 `progress`, `button`, `primary`, `secondary`, `next`, `close`, `skip`, `end`,
-`resume`, `pill`, `guide-link`.
+`resume`, `pill`, `guide-link`, `card` (the end card, a `bubble` too),
+`next-tour` (its buttons).
 
 ```css
 steppy-tour-host::part(bubble) { border-radius: 12px; }
@@ -1609,7 +1662,8 @@ JUnit treat it like its scenario). It:
    the zone and the pointer rests on it; performs the scenario's own action for it — the exact code
    the scenario test runs; and checks the tour moved on;
 4. checks `tour-complete` fired and no `tour-error` did;
-5. runs the steps after `tour: end`, if any.
+5. runs the steps after `tour: end`, if any. The [end card](#next) is off during
+   a replay.
 
 Build the app with its tours *before* starting it, then `generate`, then `run`.
 A failure reads:

@@ -19,12 +19,18 @@ import {
 {% if has_multiple_layouts %}
   input,
 {% endif %}
+{% if next_guides %}
+  signal,
+{% endif %}
   ViewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
+{% if next_guides %}
+import { NextGuidesComponent, type NextGuide } from '../_next/next-guides.component';
+{% endif %}
 
 const ASSET_BASE = '/assets/{{ role }}/{{ slug }}';
 
@@ -44,8 +50,14 @@ const FALLBACK_KEY = '{{ default_key }}';
 @Component({
   selector: 'app-guide-{{ slug }}-video',
   standalone: true,
+{% if next_guides %}
+  imports: [NextGuidesComponent],
+{% endif %}
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+{% if next_guides %}
+    <div class="steppy-video-frame">
+{% endif %}
     <video
       #player
       class="steppy-video-host"
@@ -53,14 +65,36 @@ const FALLBACK_KEY = '{{ default_key }}';
       playsinline
       preload="metadata"
       [poster]="current().poster"
+{% if next_guides %}
+      (ended)="ended.set(true)"
+      (play)="ended.set(false)"
+      (seeking)="ended.set(false)"
+      (emptied)="ended.set(false)"
+{% endif %}
     >
       <source [src]="current().src" type="video/mp4" />
       <track kind="captions" [src]="current().captions" [srclang]="locale()" default />
     </video>
+{% if next_guides %}
+    @if (ended()) {
+      <div class="steppy-video-next"><app-guide-next-guides [guides]="nextGuides" /></div>
+    }
+    </div>
+    <app-guide-next-guides [guides]="nextGuides" />
+{% endif %}
   `,
   styles: [`
     :host { display: block; }
     .steppy-video-host { display: block; width: 100%; background: #000; border-radius: 8px; }
+{% if next_guides %}
+    .steppy-video-frame { position: relative; }
+    .steppy-video-next {
+      position: absolute; inset: 0 0 64px; display: flex; overflow: auto; padding: 16px; box-sizing: border-box;
+      border-radius: 8px 8px 0 0; background: rgba(15, 23, 42, 0.72);
+    }
+    .steppy-video-next app-guide-next-guides { display: block; width: 100%; max-width: 520px; margin: auto; }
+    .steppy-video-next .steppy-next-guides { margin: 0; padding: 20px; border-radius: 8px; background: #fff; }
+{% endif %}
   `],
   encapsulation: ViewEncapsulation.None,
 })
@@ -68,6 +102,13 @@ export class {{ class_name }}VideoComponent {
   private readonly translate = inject(TranslateService);
 
   @ViewChild('player') private playerRef?: ElementRef<HTMLVideoElement>;
+{% if next_guides %}
+
+  // The suggestions stay under the player and are repeated over the picture at
+  // the end; the native controls are left uncovered for a replay.
+  readonly nextGuides: NextGuide[] = {{ next_guides | tojson(indent=2) | indent(2) }};
+  readonly ended = signal(false);
+{% endif %}
 
 {% if has_multiple_layouts %}
   readonly variant = input<string>('{{ default_layout }}');

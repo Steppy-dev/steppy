@@ -70,6 +70,14 @@ function appPath(e: Event, host: HTMLElement): Element[] | null {
   return path.filter((n): n is Element => n instanceof Element);
 }
 
+/** An Escape that is the user's to give us: not handled, not composing, and not aimed at an app dialog or popup. */
+export function isFreeEscape(k: KeyboardEvent, host: HTMLElement): boolean {
+  if (k.key !== 'Escape' || k.defaultPrevented || k.isComposing) return false;
+  const path = k.composedPath();
+  const appElements = path.slice(path.indexOf(host) + 1).filter((n): n is Element => n instanceof Element);
+  return !appElements.some((el) => el.matches(`${APP_DIALOG},[aria-expanded="true"]`));
+}
+
 export function attachTriggers(ctx: TriggerContext): () => void {
   const { host, attr } = ctx;
   // Cleared on detach: a report deferred before the run ended must not reach the next one.
@@ -139,14 +147,7 @@ export function attachTriggers(ctx: TriggerContext): () => void {
   };
 
   const onEscape = (e: Event) => {
-    const k = e as KeyboardEvent;
-    if (k.key !== 'Escape' || k.defaultPrevented || k.isComposing) return;
-    const cur = current();
-    if (!cur) return;
-    const path = k.composedPath();
-    const ours = path.indexOf(host);
-    const appElements = (ours === -1 ? path : path.slice(ours + 1)).filter((n): n is Element => n instanceof Element);
-    if (appElements.some((el) => el.matches(`${APP_DIALOG},[aria-expanded="true"]`))) return;
+    if (!current() || !isFreeEscape(e as KeyboardEvent, host)) return;
     // Only a target still in the page counts: one inside a dialog the app has
     // since closed is detached, and Escape is the user's again.
     const target = ctx.target();

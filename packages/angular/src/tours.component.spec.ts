@@ -89,6 +89,7 @@ describe('<steppy-tours>', () => {
     await mountDefined();
     expect(overlay.calls.some((c) => c.kind === 'set' && c.name === 'appearance')).toBe(false);
     expect(overlay.calls.some((c) => c.kind === 'set' && c.name === 'infoTargetClick')).toBe(false);
+    expect(overlay.calls.some((c) => c.kind === 'set' && c.name === 'nextCard')).toBe(false);
   });
 
   it('passes infoTargetClick through, input over configuration', async () => {
@@ -101,6 +102,16 @@ describe('<steppy-tours>', () => {
     expect(el.infoTargetClick).toBe('block');
   });
 
+  it('passes nextCard through, input over configuration', async () => {
+    setup({ nextCard: 'off' });
+    const fixture = await mountDefined();
+    const el = overlay.element()!;
+    expect(el.nextCard).toBe('off');
+    fixture.componentRef.setInput('nextCard', 'auto');
+    await fixture.whenStable();
+    expect(el.nextCard).toBe('auto');
+  });
+
   it('emits each overlay event as an output and records it in the service', async () => {
     setup();
     const fixture = await mountDefined();
@@ -111,15 +122,17 @@ describe('<steppy-tours>', () => {
     c.tourError.subscribe((d) => seen.push(`error:${d.reason}`));
     c.tourOffpath.subscribe((d) => seen.push(`offpath:${d.stepId}`));
     c.tourDismiss.subscribe((d) => seen.push(`dismiss:${d.via}`));
-    c.tourComplete.subscribe((d) => seen.push(`complete:${d.total}`));
+    c.tourComplete.subscribe((d) => seen.push(`complete:${d.next.join()}`));
+    c.tourNext.subscribe((d) => seen.push(`next:${d.nextTourId}`));
     const step = { ...META, stepId: 'new-invoice-btn', testId: 'new-invoice-btn', index: 0, total: 5 };
     emit(overlay, 'tour-start', { ...META, total: 5, source: 'bundled', resumed: false, entryNavigated: false });
     emit(overlay, 'tour-step', { ...step, advance: 'click', reason: 'start' });
     emit(overlay, 'tour-error', { reason: 'target-timeout', fatal: false, message: 'late' } as TourEventDetailMap['tour-error']);
     emit(overlay, 'tour-offpath', { ...step, reason: 'target-lost' });
     emit(overlay, 'tour-dismiss', { ...step, via: 'close' });
-    emit(overlay, 'tour-complete', { ...META, total: 5 });
-    expect(seen).toEqual(['start:create-invoice', 'step:new-invoice-btn', 'error:target-timeout', 'offpath:new-invoice-btn', 'dismiss:close', 'complete:5']);
+    emit(overlay, 'tour-complete', { ...META, total: 5, next: ['send-invoice'] });
+    emit(overlay, 'tour-next', { ...META, nextTourId: 'send-invoice' });
+    expect(seen).toEqual(['start:create-invoice', 'step:new-invoice-btn', 'error:target-timeout', 'offpath:new-invoice-btn', 'dismiss:close', 'complete:send-invoice', 'next:send-invoice']);
   });
 
   it('catches an event the overlay dispatches before it is defined (a resumed tour)', async () => {
@@ -158,7 +171,7 @@ describe('<steppy-tours>', () => {
     fixture.destroy();
     expect(el.isConnected).toBe(false);
     expect(tours.active()).toBe(false);
-    el.dispatchEvent(new CustomEvent('tour-complete', { detail: { ...META, total: 5 } }));
+    el.dispatchEvent(new CustomEvent('tour-complete', { detail: { ...META, total: 5, next: [] } }));
     expect(outputs).toEqual([]);
     expect(overlay.calls.some((c) => c.name === 'stop')).toBe(false);
   });

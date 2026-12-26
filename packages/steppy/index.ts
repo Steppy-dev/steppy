@@ -76,6 +76,15 @@ export interface OnboardingConfig {
   guides: string[];
 }
 
+/** Where the "Up next" block at the end of a guide gets its suggestions. */
+export interface NextGuidesConfig {
+  /**
+   * Suggest the following guide of the `onboarding` path first, then the
+   * scenario's own `next:` list. Default: false.
+   */
+  fromOnboarding?: boolean;
+}
+
 export interface SiteConfig {
   /** Title displayed in the guide site header. Plain string or {locale: string} map. */
   title: LocalizedText;
@@ -270,6 +279,11 @@ export interface GuideConfig {
    * "getting-started"; no guide or group may share that slug.
    */
   onboarding?: OnboardingConfig;
+  /**
+   * What the "Up next" block at the end of each guide suggests, besides the
+   * scenario's own `next:` list.
+   */
+  nextGuides?: NextGuidesConfig;
   /**
    * Optional SEO / indexing controls for the `static` target. Omitting the
    * block ⇒ private (noindex + robots.txt Disallow). Set `mode: 'public'`

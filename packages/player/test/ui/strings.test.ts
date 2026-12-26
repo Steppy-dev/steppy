@@ -51,13 +51,18 @@ describe('resolveStrings', () => {
 
 describe('the guide UI strings', () => {
   it('have the same values as before for every bundled locale', () => {
-    expect(DEFAULT_UI_STRINGS).toEqual(LEGACY_UI_STRINGS);
     for (const locale of ['en', 'fr', 'nl', 'de', 'xx']) {
-      expect(getUiStrings(locale, undefined)).toEqual(legacyGetUiStrings(locale, undefined));
-      expect(getUiStrings(locale, { [locale]: { next: 'N' } })).toEqual(
-        legacyGetUiStrings(locale, { [locale]: { next: 'N' } }),
-      );
+      const { nextUp } = CHROME_STRINGS[locale as 'en'] ?? CHROME_STRINGS.en;
+      if (locale !== 'xx') {
+        expect(DEFAULT_UI_STRINGS[locale]).toEqual({ ...LEGACY_UI_STRINGS[locale], nextUp });
+      }
+      expect(getUiStrings(locale, undefined)).toEqual({ ...legacyGetUiStrings(locale, undefined), nextUp });
+      expect(getUiStrings(locale, { [locale]: { next: 'N' } })).toEqual({
+        ...legacyGetUiStrings(locale, { [locale]: { next: 'N' } }),
+        nextUp,
+      });
     }
+    expect(Object.keys(DEFAULT_UI_STRINGS)).toEqual(Object.keys(LEGACY_UI_STRINGS));
   });
 
   it('now give a regional locale its base language', () => {

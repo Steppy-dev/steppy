@@ -78,6 +78,7 @@ def test_product_names_match(name):
         "ROUTE_PATTERN",
         "MEDIA_QUERY_PATTERN",
         "MAX_TOURS",
+        "MAX_NEXT",
         "MAX_STEPS",
         "MAX_LOCALES",
         "MAX_LAYOUTS",

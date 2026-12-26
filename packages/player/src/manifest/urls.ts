@@ -1,5 +1,5 @@
 /**
- * Where a manifest's screenshots are.
+ * Where a manifest's screenshots are, and where its suggestions lead.
  *
  * A frame's `screenshot` is written relative to the manifest (a static build:
  * `../assets/<slug>/step-01.png` beside `<slug>/guide.json`), root-relative
@@ -15,7 +15,7 @@
  * screenshots, and has no URL of its own.
  */
 
-import type { Capture, GuideManifest } from './schema.js';
+import type { Capture, GuideManifest, NextGuide } from './schema.js';
 
 /**
  * The URL a manifest's relative addresses are relative to.
@@ -84,4 +84,42 @@ export function resolveScreenshots(manifest: GuideManifest, base: URL | string):
       ),
     })),
   };
+}
+
+/** Stands in for a base that is unknown, to read an address's own scheme. */
+const NO_BASE = 'http://relative.invalid/';
+
+/**
+ * The manifest with every `next` address resolved against `base`, the way
+ * screenshots are, and anything that is not http(s) removed.
+ *
+ * These addresses become links, so `javascript:` and the like must never get
+ * through, whoever wrote the manifest. A suggestion left with neither an
+ * address nor a slug leads nowhere and is dropped. With no `base` the relative
+ * addresses are kept as written, like the screenshots.
+ */
+export function resolveNext(manifest: GuideManifest, base: URL | string | null): GuideManifest {
+  if (!manifest.next) return manifest;
+  const resolve = (address: string): string | null => {
+    try {
+      const url = new URL(address, base ?? NO_BASE);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+      return base ? url.href : address;
+    } catch {
+      return null;
+    }
+  };
+  const next: NextGuide[] = [];
+  for (const guide of manifest.next) {
+    const href: Record<string, string> = {};
+    for (const [locale, address] of Object.entries(guide.href ?? {})) {
+      const resolved = resolve(address);
+      if (resolved !== null) href[locale] = resolved;
+    }
+    const hasHref = Object.keys(href).length > 0;
+    // An address that was refused must not fall back to "the host navigates".
+    if (!hasHref && (guide.href !== null || guide.slug === null)) continue;
+    next.push({ ...guide, href: hasHref ? href : null });
+  }
+  return { ...manifest, next };
 }

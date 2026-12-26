@@ -118,6 +118,29 @@ def ranged_project(tmp_path_factory) -> Path:
     return _generated(tmp_path_factory, "tour-demo-ranged", _start_on_the_customer_list("/customers"))
 
 
+def _with_a_next_tour(root: Path) -> None:
+    # The tour ends before the scenario does, and the last step clicks the middle
+    # of the page: where the overlay's end card would be.
+    _start_on_the_customer_list("/customers")(root)
+    scenario = root / "scenarios" / "editor--remove-inactive-customers.md"
+    text = scenario.read_text(encoding="utf-8")
+    text = text.replace(
+        "layouts: [desktop, mobile]\n", "layouts: [desktop, mobile]\nnext: [editor--create-invoice]\n", 1
+    )
+    text += """
+### 8. Click in the middle of the page
+- role: editor
+- action: click
+- selector: '[data-testid="customers-page"]'
+"""
+    scenario.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def next_project(tmp_path_factory) -> Path:
+    return _generated(tmp_path_factory, "tour-demo-next", _with_a_next_tour)
+
+
 @pytest.fixture(scope="module")
 def wrong_entry_project(tmp_path_factory) -> Path:
     return _generated(tmp_path_factory, "tour-demo-wrong-entry", _start_on_the_customer_list("/invoices"))
@@ -194,6 +217,15 @@ def test_a_tour_started_on_a_page_reached_by_clicking_replays_in_place(ranged_pr
         proc = _run(ranged_project, demo.url, "-k", "remove_inactive_customers")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "4 passed" in proc.stdout  # the scenario test and its replay, on both layouts
+
+
+def test_a_tour_with_a_next_one_replays_and_leaves_the_page_clear(next_project):
+    tour = json.loads((next_project / "app-assets" / "tours" / "remove-inactive-customers.en.json").read_text("utf-8"))
+    assert tour["next"] == ["create-invoice"]
+    with _demo(next_project) as demo:
+        proc = _run(next_project, demo.url, "-k", "remove_inactive_customers")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "4 passed" in proc.stdout
 
 
 def test_an_entry_that_is_not_the_page_the_start_is_on_fails_the_replay(wrong_entry_project):

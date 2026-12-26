@@ -240,7 +240,10 @@ def build_vtt(cues: Sequence[dict]) -> str:
 # fingerprint so that setting an API key, moving the cache, or bumping a timeout
 # does not re-encode an entire corpus. A **denylist** rather than an allowlist:
 # a field added later is invalidating by default, which is the safe direction.
-_NON_VISUAL_OPTIONS = frozenset({"tts", "cache", "cache_dir", "ffmpeg_path", "timeout"})
+#
+# ``outro_next`` is here because all it changes is ``VideoJob.outro``, which is
+# hashed: turning it on re-renders the guides that announce one, not the rest.
+_NON_VISUAL_OPTIONS = frozenset({"tts", "cache", "cache_dir", "ffmpeg_path", "timeout", "outro_next"})
 
 
 def job_fingerprint(

@@ -54,7 +54,7 @@ BUILD_HINT = (
     "  npm --prefix packages/angular ci && npm --prefix packages/angular run build\n"
     "  npm --prefix fixtures/tour-demo-angular/app ci && npm --prefix fixtures/tour-demo-angular/app run build"
 )
-EVENTS = ["tour-start", "tour-step", "tour-complete", "tour-dismiss", "tour-offpath", "tour-error"]
+EVENTS = ["tour-start", "tour-step", "tour-complete", "tour-next", "tour-dismiss", "tour-offpath", "tour-error"]
 BUBBLE = 'steppy-tour-host [part~="bubble"]'
 # Angular and PrimeNG inject <style> elements; scripts stay 'self' only.
 STYLE_SRC = ("'unsafe-inline'",)
@@ -246,6 +246,32 @@ def test_an_entry_route_is_reached_through_the_router_without_a_reload(open_app)
     assert page.evaluate("location.pathname") == "/invoices/1001"
     assert page.evaluate("sessionStorage.getItem('demo:loads')") == "1"
     assert events(page, "tour-start")[0]["detail"]["entryNavigated"] is True
+
+
+def test_the_end_card_opens_the_next_tour_through_the_router(open_app, tmp_path):
+    tours = tmp_path / "tours"
+    shutil.copytree(GOLDEN, tours)
+    path = tours / "send-invoice.en.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["next"] = ["remove-inactive-customers"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    page = open_app(tours_dir=tours)
+    page.click('[data-testid="start-send-tour-btn"]')
+    at_step(page, "send-to")
+    # next() advances a step whatever its kind: the card is what is tested here.
+    page.evaluate(
+        """async () => { const h = document.querySelector('steppy-tour-host');
+           while (h.isActive) { h.next(); await new Promise((r) => setTimeout(r, 50)); } }"""
+    )
+    card = 'steppy-tour-host [part~="card"]'
+    page.wait_for_selector(f"{card}[data-placed]")
+    assert state(page) == "idle"
+    page.click(f'{card} [part~="next-tour"]')
+    at_step(page, "nav-customers")
+    assert page.evaluate("location.pathname") == "/invoices"
+    assert page.evaluate("sessionStorage.getItem('demo:loads')") == "1"
+    assert [e["detail"]["nextTourId"] for e in events(page, "tour-next")] == ["remove-inactive-customers"]
+    assert page.errors == []
 
 
 def test_a_refused_navigation_fails_the_tour_at_once(open_app):

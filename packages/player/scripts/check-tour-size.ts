@@ -30,9 +30,13 @@ import { transformWithEsbuild } from 'vite';
  * field, the ``infoTargetClick`` property) and ``testId`` on step events
  * measured 28,183 B, about 440 B over the 27,744 B before them. The new
  * budget again keeps ~500 B of headroom.
+ *
+ * Raised a third time, on purpose: the end card (``renderCard``, ``nextCard``,
+ * the ``next`` file field and ``tour-next``) measured 29,485 B, about 1,220 B
+ * over the 28,262 B before it. Same headroom.
  */
 const TARGET = 25_600;
-const BUDGET = 28_700;
+const BUDGET = 30_000;
 const FORBIDDEN = ['ZodError', 'steppy-guide'];
 
 const file = resolve(import.meta.dirname, '../dist/steppy-tour.js');

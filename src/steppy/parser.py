@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from .assertions import ASSERTION_FORMS, split_top_level
 from .masks import DUPLICATE_HINT, inline_yaml, quote_front_matter, quote_items
 from .models import Scenario, Step
+from .next_guides import closest_slug
 
 
 class ParseError(Exception):
@@ -250,6 +251,27 @@ def validate_scenario_layouts(scenario: Scenario, configured_layouts: set[str]) 
     return errors
 
 
+def validate_scenario_next(scenario: Scenario, known_slugs: set[str]) -> list[str]:
+    """Return human-readable errors for ``next`` entries that lead nowhere.
+
+    ``known_slugs`` are the scenarios on disk (``next_guides.scenario_slugs_in``),
+    not the ones a command selected: narrowing a run with ``--tag`` must not turn
+    a good link into a broken one. A loop (A → B → A) is fine — these are
+    suggestions, not an order — but a scenario suggesting itself is a mistake.
+    """
+    errors: list[str] = []
+    for entry in scenario.next or []:
+        if entry.scenario is None:
+            continue
+        if entry.scenario == scenario.slug:
+            errors.append(f"next: '{entry.scenario}' points to this scenario itself")
+        elif entry.scenario not in known_slugs:
+            close = closest_slug(entry.scenario, known_slugs - {scenario.slug})
+            hint = f" Did you mean '{close}'?" if close else ""
+            errors.append(f"next: unknown scenario '{entry.scenario}'.{hint}")
+    return errors
+
+
 # ── Selector lint (FLAWS §6.3) ────────────────────────────────────────────────
 # Static, browser-free heuristics that flag brittle selectors. These are
 # *warnings*, never errors: they never change `validate`'s exit code — the point
@@ -396,6 +418,32 @@ def lint_exclusive_groups(scenarios: list[Scenario]) -> list[str]:
         for group, slugs in sorted(members.items())
         if len(slugs) == 1
     ]
+
+
+def lint_next_targets(scenarios: list[Scenario], tours_default: Optional[bool]) -> list[str]:
+    """Return *warnings* for ``next`` entries whose target produces nothing to show.
+
+    ``tours_default`` is ``config.tours.default``, or ``None`` when in-app tours
+    are off. "Has a guide" is what the scenario says about itself (a
+    ``user-guide-*`` tag or ``guide.enabled``); ``steppy build`` knows which
+    guides a site really contains and warns on its own terms. Callers print these
+    as warnings and must NOT fail on them (FLAWS §6.3).
+    """
+    by_slug = {s.slug: s for s in scenarios}
+    warnings: list[str] = []
+    for scenario in scenarios:
+        for entry in scenario.next or []:
+            target = by_slug.get(entry.scenario) if entry.scenario else None
+            if target is None:
+                continue
+            has_guide = target.guide.enabled or any(tag.startswith("user-guide-") for tag in target.tags)
+            has_tour = tours_default is not None and target.tour_opted_in(tours_default)
+            if not has_guide and not has_tour:
+                warnings.append(
+                    f"{scenario.slug}: next: '{entry.scenario}' has neither a guide nor an in-app tour, "
+                    "so nothing will propose it"
+                )
+    return warnings
 
 
 def _parse_steps(body: str, file_path: Path) -> list[Step]:

@@ -10,6 +10,10 @@
  * steps and ``"button next secondary"`` on change steps, absent on click and
  * visible steps; the fallback has ``skip`` and ``end``; the pill holds
  * ``resume`` and ``close``.
+ *
+ * The end card (``part="bubble card"``) stands alone: no tour runs any more, so
+ * it has no step id and no state. Its tours are ``next-tour`` buttons carrying
+ * ``data-next-tour-id``; the first is also ``primary``.
  */
 
 import { html, nothing, type TemplateResult } from 'lit';
@@ -126,10 +130,70 @@ function pill(v: ViewModel, h: Handlers): TemplateResult {
   </div>`;
 }
 
-export function renderLayer(v: ViewModel, h: Handlers): TemplateResult {
+/** One element for a tour and its end card, so going from one to the other keeps its place in the top layer. */
+function layer(v: Pick<ViewModel, 'lang' | 'dir' | 'popover'>, content: unknown): TemplateResult {
   return html`<div part="layer" class="layer" lang=${v.lang} dir=${v.dir} popover=${v.popover ? 'manual' : nothing}>
-    ${v.mode === 'bubble' && v.anchored && v.state === 'shown' ? html`<div part="spotlight" class="spotlight"></div>` : nothing}
-    ${v.mode === 'bubble' ? bubble(v, h) : v.mode === 'pill' ? pill(v, h) : nothing}
+    ${content}
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>`;
+}
+
+export function renderLayer(v: ViewModel, h: Handlers): TemplateResult {
+  return layer(v, [
+    v.mode === 'bubble' && v.anchored && v.state === 'shown' ? html`<div part="spotlight" class="spotlight"></div>` : nothing,
+    v.mode === 'bubble' ? bubble(v, h) : v.mode === 'pill' ? pill(v, h) : nothing,
+  ]);
+}
+
+export interface CardModel extends Pick<ViewModel, 'lang' | 'dir' | 'popover' | 'strings'> {
+  /** The tours to follow: at least one, the first shown as the main one. */
+  tours: readonly { id: string; title: string }[];
+}
+
+export interface CardHandlers {
+  press(e: Event): void;
+  pick(e: MouseEvent, tourId: string): void;
+  close(e: MouseEvent): void;
+}
+
+export function renderCard(v: CardModel, h: CardHandlers): TemplateResult {
+  const [main, ...rest] = v.tours;
+  const offer = (tour: { id: string }, style: string, content: unknown) =>
+    html`<button
+      part="button next-tour ${style === 'link' ? 'secondary' : 'primary'}"
+      class=${style}
+      data-next-tour-id=${tour.id}
+      @pointerdown=${h.press}
+      @mousedown=${h.press}
+      @click=${(e: MouseEvent) => h.pick(e, tour.id)}
+    >
+      ${content}
+    </button>`;
+  return layer(
+    v,
+    html`<section
+      part="bubble card"
+      class="bubble"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="pw-title"
+      tabindex="-1"
+      @pointerdown=${stop}
+      @mousedown=${stop}
+      @click=${stop}
+    >
+      <header><h2 part="title" id="pw-title">${v.strings.nextUp}</h2></header>
+      ${offer(main!, 'primary offer', html`<span>${main!.title}</span><span class="arrow" aria-hidden="true">→</span>`)}
+      ${rest.length
+        ? html`<ul class="offers">
+            ${rest.map((tour) => html`<li>${offer(tour, 'link', tour.title)}</li>`)}
+          </ul>`
+        : nothing}
+      <footer>
+        <button part="button close" class="secondary" @pointerdown=${h.press} @mousedown=${h.press} @click=${h.close}>
+          ${v.strings.closeCard}
+        </button>
+      </footer>
+    </section>`,
+  );
 }

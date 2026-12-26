@@ -13,6 +13,7 @@
 
 import { InjectionToken } from '@angular/core';
 import type {
+  NextCardMode,
   TargetClickMode,
   TourAppearance,
   TourEventName,
@@ -23,7 +24,7 @@ import type {
 } from '@steppy/player/tour';
 
 export const TOUR_HOST_TAG = 'steppy-tour-host';
-export const TOUR_EVENT_NAMES = ['tour-start', 'tour-step', 'tour-complete', 'tour-dismiss', 'tour-offpath', 'tour-error'] as const;
+export const TOUR_EVENT_NAMES = ['tour-start', 'tour-step', 'tour-complete', 'tour-next', 'tour-dismiss', 'tour-offpath', 'tour-error'] as const;
 
 // Fails to compile when the overlay gains an event this list does not name.
 type AssertNever<T extends never> = T;
@@ -59,6 +60,7 @@ export interface HostProps {
   baseZIndex?: number;
   appearance?: TourAppearance;
   infoTargetClick?: TargetClickMode;
+  nextCard?: NextCardMode;
 }
 
 /**
@@ -79,4 +81,5 @@ export function applyProps(el: TourHostElement, p: HostProps): void {
   if (p.baseZIndex !== undefined) el.baseZIndex = p.baseZIndex;
   if (p.appearance !== undefined) el.appearance = p.appearance;
   if (p.infoTargetClick !== undefined) el.infoTargetClick = p.infoTargetClick;
+  if (p.nextCard !== undefined) el.nextCard = p.nextCard;
 }

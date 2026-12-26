@@ -162,6 +162,25 @@ const CursorTimings = z
   })
   .strict();
 
+/**
+ * A suggestion shown once the guide is completed.
+ *
+ * `slug` is null for an address outside this set of guides. `href` is relative
+ * to the manifest, like a screenshot, and null when the guides are the routes
+ * of an app whose address the build cannot know (the Angular target): the host
+ * then navigates by `slug` on `steppy:next`.
+ */
+const NextGuide = z.object({
+  slug: NonEmptyString.nullable(),
+  title: LocalizedRequired,
+  description: LocalizedString.nullable(),
+  href: LocalizedRequired.nullable(),
+});
+
+// Unknown top-level fields are dropped, not refused: an app that mounts a guide
+// published elsewhere runs its own player version, and a field added later must
+// not make every such app stop showing the guide. Everything below the top level
+// stays strict, so a typo in a step is still an error.
 export const GuideManifestSchema = z
   .object({
     version: z.string().regex(VERSION_RE, 'version must match "<major>.<minor>"'),
@@ -178,8 +197,9 @@ export const GuideManifestSchema = z
     // player resolves attr → persisted → this → 'overlay'.
     defaultTemplate: TemplateModeSchema.optional(),
     steps: z.array(ManifestStep).min(1),
+    // What to propose at the end, the main suggestion first. Absent ⇒ nothing.
+    next: z.array(NextGuide).optional(),
   })
-  .strict()
   .superRefine((manifest, ctx) => {
     if (!manifest.locales.includes(manifest.defaultLocale)) {
       ctx.addIssue({
@@ -335,6 +355,7 @@ export const GuideManifestSchema = z
 
 export type GuideManifest = z.infer<typeof GuideManifestSchema>;
 export type ManifestStep = z.infer<typeof ManifestStep>;
+export type NextGuide = z.infer<typeof NextGuide>;
 export type Frame = z.infer<typeof Frame>;
 export type Capture = z.infer<typeof Capture>;
 export type CaptureContent = z.infer<typeof CaptureContent>;

@@ -20,9 +20,11 @@ import { format } from '../i18n/ui-strings.js';
 import { renderInlineMarkdown } from '../ui/markdown.js';
 import {
   renderCounter,
+  renderDone,
   renderLayoutSelect,
   renderLocaleSelect,
   renderNext,
+  renderNextGuides,
   renderPrev,
   renderTemplateSwitcher,
 } from './controls.js';
@@ -52,6 +54,7 @@ function renderRow(ctx: TemplateContext, s: StepView): TemplateResult {
       ${s.status === 'current' && s.description
         ? html`<p class="steppy-step-desc">${renderInlineMarkdown(s.description)}</p>`
         : nothing}
+      ${s.index === ctx.total ? renderNextGuides(ctx) : nothing}
     </li>
   `;
 }
@@ -83,7 +86,7 @@ export function render(ctx: TemplateContext): TemplateResult {
         </aside>
         <div class="steppy-preview">${ctx.renderStage()}</div>
       </div>
-      ${ctx.completed ? html`<div class="steppy-state">${ctx.ui.done}</div>` : nothing}
+      ${renderDone(ctx)}
     </div>
   `;
 }
@@ -246,6 +249,11 @@ export const styles = css`
     font-size: 13px;
     line-height: 1.45;
     color: var(--steppy-fg);
+  }
+  /* Inside the scrolling timeline, under the last step: a long guide scrolls to
+     it, and the rail's head and foot stay where they are. */
+  .steppy-step .steppy-next-guides {
+    padding: 10px 6px 8px 2px;
   }
 
   .steppy-rail-foot {

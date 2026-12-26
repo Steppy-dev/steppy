@@ -54,4 +54,23 @@ describe('SteppyGuide (React wrapper)', () => {
     });
     container.remove();
   });
+
+  it('hands steppy:next over with its event, so a host can navigate itself', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const onNext = vi.fn((_detail: unknown, event: Event) => event.preventDefault());
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(SteppyGuide, { src: './guide.json', onNext }));
+    });
+    const detail = { slug: 'a', nextSlug: 'b', locale: 'fr', href: 'https://guides.example.com/b' };
+    const event = new CustomEvent('steppy:next', { detail, bubbles: true, cancelable: true });
+    container.querySelector('steppy-guide')!.dispatchEvent(event);
+    expect(onNext).toHaveBeenCalledWith(detail, event);
+    expect(event.defaultPrevented).toBe(true);
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
 });

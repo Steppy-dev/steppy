@@ -68,6 +68,8 @@ CODES: dict[str, Severity] = {
     "text-link-dropped": "warning",
     "layout-media-overlap": "warning",
     "app-assets-skipped": "warning",
+    "next-other-role": "warning",
+    "next-params-missing": "warning",
     "no-tours": "warning",
     # infos
     "step-skipped": "info",
@@ -77,6 +79,7 @@ CODES: dict[str, Severity] = {
     "reduced-to-host": "info",
     "conditional-skipped": "info",
     "layout-media-unchecked": "info",
+    "next-no-tour": "info",
 }
 
 

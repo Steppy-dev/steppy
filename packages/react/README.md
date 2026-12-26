@@ -57,8 +57,23 @@ export function Onboarding() {
 ### Events → callbacks
 
 `onReady`, `onStep`, `onHotspot`, `onLocaleChange`, `onVariantChange`,
-`onComplete`, `onError` — each receives the corresponding `steppy:*`
+`onComplete`, `onNext`, `onError` — each receives the corresponding `steppy:*`
 CustomEvent's `detail`.
+
+`onNext` fires when the reader picks one of the guides suggested at the end (the
+scenario's `next:` list). It also receives the event itself: cancel it to open
+the guide with your own router instead of following the link.
+
+```tsx
+<SteppyGuide
+  src="/guides/create-invoice/guide.json"
+  onNext={({ nextSlug }, event) => {
+    if (!nextSlug) return;        // an outside address: let the browser follow it
+    event.preventDefault();
+    navigate(`/help/${nextSlug}`);
+  }}
+/>
+```
 
 ### Imperative navigation
 

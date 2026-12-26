@@ -1842,6 +1842,11 @@
           "title": "Outro Ms",
           "type": "integer"
         },
+        "outro_next": {
+          "default": false,
+          "title": "Outro Next",
+          "type": "boolean"
+        },
         "preset": {
           "default": "medium",
           "enum": [

@@ -105,9 +105,14 @@ it (the overlay keeps its resume record). Call `tours.stop()` first to end it.
 
 Inputs on `<steppy-tours>` override the `provideSteppyTours()` settings:
 `fallbackManifest`, `manifest`, `buildId`, `guideOrigin`, `locale`,
-`targetTimeout`, `baseZIndex`, `disabled`, `strings`, `source`. Outputs:
-`tourStart`, `tourStep`, `tourComplete`, `tourDismiss`, `tourOffpath`,
+`targetTimeout`, `baseZIndex`, `disabled`, `strings`, `source`,
+`appearance`, `theme`, `infoTargetClick`, `nextCard`. Outputs: `tourStart`,
+`tourStep`, `tourComplete`, `tourNext`, `tourDismiss`, `tourOffpath`,
 `tourError`.
+
+A tour whose scenario lists `next` tours ends on a card that offers them; the
+router takes the user to the one they pick. `nextCard: 'off'` leaves that to the
+app: `tourComplete` carries their ids in `next`.
 
 Hash routing (`withHashLocation()`) is not supported by in-app tours.
 

@@ -1,0 +1,35 @@
+{# The "Up next" block: what to read once this guide is finished.
+
+   Shared by the guide page and the video page, and overridable on its own from
+   a project's templates/ folder. Rendered with a `next_block` built by
+   BuildAssembler._next_block — label, html_lang and one to three guides of
+   {href, title, description} — from the scenario's `next:` list. The first
+   guide is the main suggestion, the others are plain links. A template override
+   of page.html.j2 or video.html.j2 without this include shows no block. #}
+{% if next_block %}
+<nav class="steppy-next-guides" aria-label="{{ next_block.label | e }}" lang="{{ next_block.html_lang }}"{% if next_block_hidden is defined and next_block_hidden %} hidden{% endif %} data-steppy-next-locale="{{ next_block.locale }}">
+    <h2 class="steppy-next-guides-heading">{{ next_block.label | e }}</h2>
+    {% set main = next_block.guides[0] %}
+    <a class="steppy-next-guides-main" href="{{ main.href | e }}">
+        <span class="steppy-next-guides-text">
+            <span class="steppy-next-guides-title">{{ main.title | e }}</span>
+            {% if main.description %}
+            <span class="steppy-next-guides-description">{{ main.description | e }}</span>
+            {% endif %}
+        </span>
+        <span class="steppy-next-guides-arrow" aria-hidden="true">→</span>
+    </a>
+    {% if next_block.guides | length > 1 %}
+    <ul class="steppy-next-guides-more">
+        {% for guide in next_block.guides[1:] %}
+        <li>
+            <a href="{{ guide.href | e }}">{{ guide.title | e }}</a>
+            {% if guide.description %}
+            <span class="steppy-next-guides-description">{{ guide.description | e }}</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</nav>
+{% endif %}

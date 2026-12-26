@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit
@@ -35,10 +36,11 @@ from .build_models import (
 )
 from .guide import GuideAssembler, register_jinja_filters, step_stem
 from .locales import base_language, normalize_locale, og_locale
-from .models import SteppyConfig
+from .models import SteppyConfig, Scenario
 from .naming import GUIDE_SITE_TOURS_DIR
+from .next_guides import MAX_NEXT, next_up_label, next_up_line, pick_text, scenario_slugs_in
 from .sitemap import Alternate, SitemapUrl, limit_warnings, render_sitemap
-from .parser import parse_scenario_file
+from .parser import parse_scenario_file, validate_scenario_next
 
 
 #: The step-text rule each ``textStyles`` element emits, keyed by element. The
@@ -147,6 +149,25 @@ UI_LABEL_DEFAULTS: dict[str, dict[str, str]] = {
         "groupEmpty": "No guides in this group yet.",
     },
 }
+
+
+# ── Next guides ──────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class NextGuide:
+    """One suggestion at the end of a guide, resolved against this build.
+
+    ``guide`` is the target when it is a guide of this build, ``url`` when it is
+    an outside address; exactly one is set. ``title`` and ``description`` are
+    what the author wrote in ``next:`` — ``None`` means nothing was written, and
+    the title is then the target guide's own.
+    """
+
+    guide: Optional[GuideEntry] = None
+    url: Optional[str] = None
+    title: Optional[LocalizedText] = None
+    description: Optional[LocalizedText] = None
 
 
 # ── Localized text resolution ────────────────────────────────────────────────
@@ -324,6 +345,11 @@ class BuildAssembler:
         # the site manifest.
         self._video_media: dict[str, dict[str, dict[str, str]]] = {}
         self.steppy_config = steppy_config
+
+        # Parsed scenarios by path, and each guide's resolved suggestions by
+        # guide slug (only guides that have some), filled by _arm_next_guides.
+        self._scenarios: dict[Path, Scenario] = {}
+        self._next_guides: dict[str, list[NextGuide]] = {}
 
         # In-app tours to republish (the tours ``guide`` target), armed by
         # build_all before the wipe; None when nothing is published.
@@ -852,6 +878,223 @@ class BuildAssembler:
             if not scenario_path.exists():
                 raise BuildError(f"Scenario file not found for guide '{entry.slug}': {scenario_path}")
 
+    def _scenario_for(self, entry: GuideEntry) -> Scenario:
+        """The parsed scenario behind ``entry``, read once per build."""
+        path = self._resolve_path(self.build_config.scenarios_root) / entry.scenario
+        if path not in self._scenarios:
+            self._scenarios[path] = parse_scenario_file(path)
+        return self._scenarios[path]
+
+    # ── Next guides ──────────────────────────────────────────────────────
+
+    def _arm_next_guides(self) -> None:
+        """Resolve every guide's suggestions before anything is written.
+
+        Runs before the wipe, so a link to a scenario that does not exist fails
+        the build while the previous site is still intact.
+
+        Raises:
+            BuildError: when a ``next`` entry points nowhere, naming the file.
+        """
+        self._next_guides = {}
+        guides_by_scenario: dict[str, list[GuideEntry]] = {}
+        for entry in self.build_config.guides:
+            guides_by_scenario.setdefault(Path(entry.scenario).stem, []).append(entry)
+
+        from_onboarding = self.build_config.next_guides.from_onboarding
+        onboarding = self.build_config.onboarding
+        if from_onboarding and (onboarding is None or not onboarding.enabled):
+            _warn("nextGuides.fromOnboarding is on but this build has no onboarding path, so it adds nothing.")
+
+        errors: list[str] = []
+        known: Optional[set[str]] = None
+        warned: set[tuple[str, str]] = set()
+        for entry in self.build_config.guides:
+            scenario = self._scenario_for(entry)
+            items: list[NextGuide] = []
+            if scenario.next:
+                if known is None:
+                    known = scenario_slugs_in(self._resolve_path(self.build_config.scenarios_root))
+                    known.update(guides_by_scenario)
+                problems = validate_scenario_next(scenario, known)
+                if problems:
+                    # Two guides may share a scenario: report its file once.
+                    errors.extend(e for p in problems if (e := f"{scenario.file_path}: {p}") not in errors)
+                    continue
+                for item in scenario.next:
+                    if item.url is not None:
+                        items.append(NextGuide(url=item.url, title=item.title, description=item.description))
+                        continue
+                    targets = guides_by_scenario.get(item.scenario, [])
+                    first_time = (scenario.slug, item.scenario) not in warned
+                    warned.add((scenario.slug, item.scenario))
+                    if not targets:
+                        if first_time:
+                            self._warn_next_without_guide(scenario, item.scenario)
+                        continue
+                    if len(targets) > 1 and first_time:
+                        _warn(
+                            f"{scenario.slug}: next: '{item.scenario}' is the scenario of {len(targets)} guides "
+                            f"({', '.join(t.slug for t in targets)}); linking to the first, '{targets[0].slug}'."
+                        )
+                    items.append(NextGuide(guide=targets[0], title=item.title, description=item.description))
+            if from_onboarding:
+                items = self._with_onboarding_next(entry, items)
+            if items:
+                self._next_guides[entry.slug] = items[:MAX_NEXT]
+        if errors:
+            raise BuildError("Broken `next` link(s):\n" + "\n".join(f"  {e}" for e in errors))
+
+    def _warn_next_without_guide(self, scenario: Scenario, target_slug: str) -> None:
+        """Say why a ``next`` entry is missing from this site's guides."""
+        tours = self.steppy_config.tours if self.steppy_config is not None else None
+        has_tour = False
+        if tours is not None and tours.enabled:
+            root = self._resolve_path(self.build_config.scenarios_root)
+            path = next((p for p in sorted(root.rglob("*.md")) if p.stem == target_slug), None)
+            has_tour = path is not None and parse_scenario_file(path).tour_opted_in(tours.default)
+        what = "has no guide in this build" if has_tour else "has neither a guide in this build nor an in-app tour"
+        _warn(f"{scenario.slug}: next: '{target_slug}' {what}; the entry is left out of the guides.")
+
+    def _with_onboarding_next(self, entry: GuideEntry, items: list[NextGuide]) -> list[NextGuide]:
+        """``items`` with the onboarding path's following guide in front.
+
+        When the scenario already lists that guide, its entry moves to the front
+        and keeps the title and description its author wrote.
+        """
+        strip = self._onboarding_strip_for(entry)
+        if strip is None or strip["next"] is None:
+            return items
+        slug = strip["next"]["slug"]
+        listed = [i for i in items if i.guide is not None and i.guide.slug == slug]
+        others = [i for i in items if i.guide is None or i.guide.slug != slug]
+        return (listed or [NextGuide(guide=self.build_config.guides_by_slug()[slug])]) + others
+
+    def _next_mode(self, target: GuideEntry, mode: str) -> str:
+        """The rendering of ``target`` a reader of ``mode`` lands on: the same one, or the page.
+
+        Decided from what this build will produce rather than from
+        ``_emitted_modes``, which only knows about a video once its guide has
+        been built — and a link may point to a guide further down the list.
+        """
+        if mode == GuideMode.INTERACTIVE.value and GuideMode.INTERACTIVE in target.modes:
+            return mode
+        if mode == GuideMode.VIDEO.value and GuideMode.VIDEO in target.modes and self._video_enabled:
+            return mode
+        return GuideMode.STEPBYSTEP.value
+
+    def _next_href(self, item: NextGuide, mode: str, locale: str) -> str:
+        """Where ``item`` leads from a page of this site, relative to that page.
+
+        ``interactive.html`` and ``video.html`` serve every language at one URL,
+        so the reader's travels as ``?lang=``. A per-language page needs it only
+        when ``autoDetect.locale`` would otherwise send the reader to the
+        language their browser asks for.
+        """
+        if item.guide is None:
+            return item.url or ""
+        page = {"interactive": "interactive.html", "video": "video.html"}.get(self._next_mode(item.guide, mode))
+        if page is not None:
+            return f"../{item.guide.slug}/{page}?lang={locale}"
+        suffix = f"?lang={locale}" if self.build_config.auto_detect.locale else ""
+        return f"../{item.guide.slug}/{locale}.html{suffix}"
+
+    def _next_title(self, item: NextGuide, locale: str) -> str:
+        default_locale = self.build_config.default_locale
+        title = pick_text(item.title, locale, default_locale)
+        if title is None and item.guide is not None:
+            title = pick_text(item.guide.title, locale, default_locale) or item.guide.slug
+        return title or ""
+
+    def _next_block(self, entry: GuideEntry, mode: str, locale: str) -> Optional[dict]:
+        """What ``static/_next_guides.html.j2`` renders for one page, or ``None``."""
+        items = self._next_guides.get(entry.slug)
+        if not items:
+            return None
+        return {
+            "label": next_up_label(locale),
+            "locale": locale,
+            "html_lang": self._html_lang(locale),
+            "guides": [
+                {
+                    "href": self._next_href(item, mode, locale),
+                    "title": self._next_title(item, locale),
+                    "description": pick_text(item.description, locale, self.build_config.default_locale),
+                }
+                for item in items
+            ],
+        }
+
+    def _next_angular(self, entry: GuideEntry, mode: str) -> list[dict]:
+        """``NextGuide`` objects for the generated Angular components.
+
+        Texts are translation keys like everywhere else in that target: the
+        target guide's own title, or the ``next`` entries ``_write_i18n_json``
+        adds under this guide. ``mode`` keeps the reader in the rendering they
+        were using when the target would start on another one.
+        """
+        ns = f"{_role_namespace(self.build_config.role)}.guides"
+        out = []
+        for n, item in enumerate(self._next_guides.get(entry.slug, []), start=1):
+            wanted = None
+            if item.guide is not None:
+                modes = [m.value for m in item.guide.modes if m is not GuideMode.VIDEO or self._video_enabled]
+                landing = self._next_mode(item.guide, mode)
+                if len(modes) > 1 and landing in modes and landing != modes[0]:
+                    wanted = landing
+            own_title = item.title is None and item.guide is not None
+            out.append(
+                {
+                    "slug": item.guide.slug if item.guide is not None else None,
+                    "url": item.url,
+                    "titleKey": f"{ns}.{item.guide.slug}.title" if own_title else f"{ns}.{entry.slug}.next.{n}.title",
+                    "descriptionKey": f"{ns}.{entry.slug}.next.{n}.description" if item.description else None,
+                    "mode": wanted,
+                }
+            )
+        return out
+
+    def _next_i18n(self, entry: GuideEntry, locale: str) -> dict[str, dict[str, str]]:
+        """The texts written in this guide's ``next`` entries, keyed by position."""
+        out: dict[str, dict[str, str]] = {}
+        for n, item in enumerate(self._next_guides.get(entry.slug, []), start=1):
+            texts: dict[str, str] = {}
+            if item.title is not None:
+                texts["title"] = self._next_title(item, locale)
+            if item.description is not None:
+                texts["description"] = pick_text(item.description, locale, self.build_config.default_locale) or ""
+            if texts:
+                out[str(n)] = texts
+        return out
+
+    def _next_manifest(self, entry: GuideEntry) -> list[dict]:
+        """The ``next`` list of ``guide.json``; empty when the guide suggests nothing.
+
+        The Angular target writes no address for a guide: where its routes are
+        mounted is the host app's business, and the generated component
+        navigates by slug when the player announces a pick.
+        """
+        out = []
+        for item in self._next_guides.get(entry.slug, []):
+            locales = self.build_config.locales
+            description = None
+            if item.description is not None:
+                description = {
+                    loc: pick_text(item.description, loc, self.build_config.default_locale) for loc in locales
+                }
+            href: Optional[dict[str, str]] = None
+            if item.guide is None or self._is_static():
+                href = {loc: self._next_href(item, "interactive", loc) for loc in locales}
+            out.append(
+                {
+                    "slug": item.guide.slug if item.guide is not None else None,
+                    "title": {loc: self._next_title(item, loc) for loc in locales},
+                    "description": description,
+                    "href": href,
+                }
+            )
+        return out
+
     def build_all(
         self,
         dry_run: bool = False,
@@ -877,6 +1120,7 @@ class BuildAssembler:
             ("generated", "updated", "unchanged", "planned").
         """
         self.validate()
+        self._arm_next_guides()
         self._arm_pdf_export(pdf=pdf, handbook=handbook)
         self._arm_video_export(video=video)
         results: dict[str, str] = {}
@@ -971,12 +1215,8 @@ class BuildAssembler:
         if not dry_run:
             guide_dir.mkdir(parents=True, exist_ok=True)
 
-        scenarios_root = self._resolve_path(self.build_config.scenarios_root)
         screenshots_dir = self._screenshots_root()
-        scenario_path = scenarios_root / entry.scenario
-
-        # Parse the scenario
-        scenario = parse_scenario_file(scenario_path)
+        scenario = self._scenario_for(entry)
         role = self.build_config.role
 
         # Build target-aware screenshot URL resolver.
@@ -1215,6 +1455,8 @@ class BuildAssembler:
         # configured, use this guide's default; otherwise the literal
         # "default" key which the content map collapses to.
         layout_signal_default = default_layout or (guide_layouts[0] if guide_layouts else "default")
+        # Suggestions differ per rendering only in the mode they ask for.
+        next_guides = self._next_angular(entry, "stepbystep")
 
         # Content module — shape is content[locale][layout_key] = fragment,
         # plus steps[locale][layout_key] = slim per-step frame data
@@ -1268,6 +1510,10 @@ class BuildAssembler:
             has_multiple_modes=has_multiple_modes,
             has_multiple_layouts=has_multiple_layouts,
             onboarding_strip=onboarding_strip,
+            next_guides=next_guides,
+            # Links between guides may ask for a rendering (?mode=). Only a build
+            # that writes such links needs its components to read it.
+            honour_mode=has_multiple_modes and bool(self._next_guides),
             layout_storage_key=self.build_config.auto_detect.storage_keys.layout,
             layout_breakpoints=self._guide_breakpoints(guide_layouts),
         )
@@ -1286,6 +1532,12 @@ class BuildAssembler:
                 has_multiple_layouts=has_multiple_layouts,
                 cursor_mode=cursor_mode,
                 default_template=template,
+                next_guides=next_guides,
+                next_modes={
+                    item["slug"]: item["mode"]
+                    for item in self._next_angular(entry, "interactive")
+                    if item["slug"] and item["mode"]
+                },
                 # ViewEncapsulation.None: a :host selector would match nothing, so the
                 # properties go on the player element itself and inherit into its shadow root.
                 text_styles_css=text_styles_css(self.build_config.text_styles, ".steppy-guide-host", rules=False),
@@ -1317,6 +1569,7 @@ class BuildAssembler:
                 has_multiple_layouts=has_multiple_layouts,
                 videos=videos,
                 default_key=next(iter(videos)),
+                next_guides=self._next_angular(entry, "video"),
             )
             self._write_file(
                 guide_dir / f"{entry.slug}-video.component.ts",
@@ -1390,6 +1643,7 @@ class BuildAssembler:
                 pdf_url=f"./{locale}.pdf" if self._pdf_enabled else None,
                 handbook_url=(f"../{self._handbook_href(locale)}" if self._handbook_enabled else None),
                 mode_links=self._mode_links(entry, "stepbystep", locale),
+                next_block=self._next_block(entry, "stepbystep", locale),
                 steppy_detect=self._steppy_detect_context(
                     page_locale=locale,
                     href_for=lambda loc: f"./{loc}.html",
@@ -1452,6 +1706,16 @@ class BuildAssembler:
             index_href=self._index_href(self.build_config.default_locale),
             mode_links=self._mode_links(entry, "video", self.build_config.default_locale),
             variants=variants,
+            # One block per language the page can play: the script shows the one
+            # of the variant on screen.
+            next_blocks=[
+                block
+                for loc in self.build_config.locales
+                if (block := self._next_block(entry, "video", loc)) is not None
+            ],
+            # Links to this page carry the reader's language. Only a build that
+            # writes such links needs the page to read it.
+            honour_lang=bool(self._next_guides),
             # Canonical to the step-by-step page for the same reason the
             # interactive page does -- see _guide_primary_site_rel.
             seo=self._seo_for_page(
@@ -1573,6 +1837,13 @@ class BuildAssembler:
             manifest_path = guide_dir / "guide.json"
         else:
             manifest_path = assets_dir / entry.slug / "guide.json"
+
+        # Added here, not in prepare_interactive_manifest: the video renderer
+        # shares that function, and a renamed guide must not invalidate the
+        # videos that merely suggest it.
+        next_guides = self._next_manifest(entry)
+        if next_guides:
+            manifest["next"] = next_guides
 
         manifest_json = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         self._write_file(manifest_path, manifest_json, results, dry_run)
@@ -1872,6 +2143,11 @@ class BuildAssembler:
         from .video import VideoJob
 
         default_locale = self.build_config.default_locale
+        site_title = pick_locale(self.build_config.site.title, locale, default_locale) or ""
+        outro = site_title
+        if options.outro_next and self._next_guides.get(entry.slug):
+            next_title = self._next_title(self._next_guides[entry.slug][0], locale)
+            outro = " · ".join(filter(None, (site_title, next_up_line(locale, next_title))))
         return VideoJob(
             manifest=manifest,
             page_dir=page_dir,
@@ -1879,8 +2155,8 @@ class BuildAssembler:
             locale=locale,
             layout=layout,
             title=pick_locale(entry.title, locale, default_locale) or entry.slug,
-            subtitle=pick_locale(self.build_config.site.title, locale, default_locale) or "",
-            outro=pick_locale(self.build_config.site.title, locale, default_locale) or "",
+            subtitle=site_title,
+            outro=outro,
             stamp=self._video_stamp(entry, options, locale, layout),
             logo_data_uri=self._logo_data_uri(options),
         )
@@ -2050,6 +2326,7 @@ class BuildAssembler:
         self._write_i18n_json(output_dir, results, dry_run)
         self._write_angular_group_components(output_dir, results, dry_run)
         self._write_angular_onboarding_component(output_dir, results, dry_run)
+        self._write_angular_next_guides_component(output_dir, results, dry_run)
         self._write_angular_detect_ts(output_dir, results, dry_run)
         self._copy_cursor_bundle(output_dir, results, dry_run)
         self._copy_player_bundle_if_needed(output_dir, results, dry_run)
@@ -2240,7 +2517,16 @@ class BuildAssembler:
         onb = cfg.onboarding
 
         for locale in cfg.locales:
-            guides_section = {g.slug: {"title": pick_locale(g.title, locale, default_locale)} for g in cfg.guides}
+            guides_section: dict[str, dict] = {
+                g.slug: {"title": pick_locale(g.title, locale, default_locale)} for g in cfg.guides
+            }
+            ui_section = dict(UI_LABEL_DEFAULTS["ui"])
+            if self._next_guides:
+                ui_section["nextUp"] = next_up_label(locale)
+                for g in cfg.guides:
+                    next_texts = self._next_i18n(g, locale)
+                    if next_texts:
+                        guides_section[g.slug]["next"] = next_texts
             groups_section: dict[str, dict[str, str]] = {}
             for grp in cfg.groups:
                 bucket: dict[str, str] = {
@@ -2264,7 +2550,7 @@ class BuildAssembler:
                     "guides": guides_section,
                     "groups": groups_section,
                     "onboarding": onboarding_section,
-                    "ui": dict(UI_LABEL_DEFAULTS["ui"]),
+                    "ui": ui_section,
                 }
             }
             content = json.dumps(bundle, indent=2, ensure_ascii=False) + "\n"
@@ -2314,6 +2600,15 @@ class BuildAssembler:
             results,
             dry_run,
         )
+
+    def _write_angular_next_guides_component(self, output_dir: Path, results: dict[str, str], dry_run: bool) -> None:
+        """The shared "Up next" block, only when a guide of this build shows one."""
+        if not self._next_guides:
+            return
+        content = self.env.get_template("angular/next-guides.component.ts.j2").render(
+            role_namespace=_role_namespace(self.build_config.role),
+        )
+        self._write_file(output_dir / "_next" / "next-guides.component.ts", content, results, dry_run)
 
     def _write_gitignore(self, output_dir: Path, results: dict[str, str], dry_run: bool) -> None:
         tpl = self.env.get_template("angular/gitignore.j2")

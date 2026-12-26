@@ -39,7 +39,9 @@ from .parser import (
     parse_scenarios_from_directory,
     validate_scenario_roles,
     validate_scenario_layouts,
+    validate_scenario_next,
     lint_exclusive_groups,
+    lint_next_targets,
     lint_scenario_selectors,
     lint_scenario_timeout,
     ParseError,
@@ -47,6 +49,8 @@ from .parser import (
 from .generator import SteppyGenerator
 from .generation import stale_message as _stale_conftest_message
 from .masks import read_event_texts, unmatched_mask_warnings
+from .models import Scenario
+from .next_guides import next_up_line, scenario_slugs_in
 from .runmeta import bundle_dirs, new_run_id, prune_recorded_runs, record_run_finished, write_run_sidecar
 
 # NOTE: `.guide` (jinja2 + markdown_it) and `.auth` (httpx + playwright) are
@@ -75,6 +79,19 @@ def _main(
 ):
     """Steppy - Generate Playwright tests from Markdown scenarios."""
     _set_verbose(verbose)
+
+
+def _next_errors(scenarios: list[Scenario], directory: Path) -> dict[str, list[str]]:
+    """``next:`` entries that lead nowhere, per scenario slug (empty when nobody uses ``next``).
+
+    The directory is only listed when a scenario links somewhere: the targets
+    are looked up among all its files, whatever the command selected.
+    """
+    linking = [s for s in scenarios if s.next]
+    if not linking:
+        return {}
+    known = scenario_slugs_in(directory)
+    return {s.slug or "": errors for s in linking if (errors := validate_scenario_next(s, known))}
 
 
 @app.command()
@@ -113,9 +130,10 @@ def validate(
 
             role_errors = validate_scenario_roles(parsed, configured_roles)
             layout_errors = validate_scenario_layouts(parsed, set(config.screenshot.layouts.keys()))
-            if role_errors or layout_errors:
+            next_errors = _next_errors([parsed], scenario.parent).get(parsed.slug, [])
+            if role_errors or layout_errors or next_errors:
                 console.print("[red]ERROR[/red] Validation failed:")
-                for err in role_errors + layout_errors:
+                for err in role_errors + layout_errors + next_errors:
                     console.print(f"  {escape(str(err))}")
                 raise typer.Exit(1)
 
@@ -150,14 +168,16 @@ def validate(
                 raise typer.Exit(0)
 
             configured_layouts = set(config.screenshot.layouts.keys())
+            next_errors = _next_errors(scenarios, scenarios_dir)
             had_errors = False
             for s in scenarios:
                 role_errors = validate_scenario_roles(s, configured_roles)
                 layout_errors = validate_scenario_layouts(s, configured_layouts)
-                if role_errors or layout_errors:
+                errors = role_errors + layout_errors + next_errors.get(s.slug, [])
+                if errors:
                     had_errors = True
                     console.print(f"[red]ERROR[/red] {s.slug}: validation failed")
-                    for err in role_errors + layout_errors:
+                    for err in errors:
                         console.print(f"  {escape(str(err))}")
                 # Selector and timeout lints — warnings only, never affect the exit code.
                 for warn in lint_scenario_selectors(s) + lint_scenario_timeout(s):
@@ -165,7 +185,9 @@ def validate(
             # Cross-scenario lint — an exclusion group only means anything
             # relative to the other scenarios, so this runs once over the corpus
             # rather than per file. Warnings only, like the selector lint above.
-            for warn in lint_exclusive_groups(scenarios):
+            for warn in lint_exclusive_groups(scenarios) + lint_next_targets(
+                scenarios, config.tours.default if tours_enabled(config) else None
+            ):
                 console.print(f"[yellow]WARNING[/yellow] {escape(str(warn))}")
             # In-app tours: compile every opted-in scenario (silent when tours are off).
             if run_tour_checks(config, scenarios, scenarios_dir=scenarios_dir):
@@ -399,14 +421,16 @@ def generate(
         # Validate role and layout references against configured values
         configured_roles = set(config.apps.keys())
         configured_layouts = set(config.screenshot.layouts.keys())
+        next_errors = _next_errors(scenarios, scenario.parent if scenario else scenarios_dir)
         had_errors = False
         for s in scenarios:
             role_errors = validate_scenario_roles(s, configured_roles)
             layout_errors = validate_scenario_layouts(s, configured_layouts)
-            if role_errors or layout_errors:
+            errors = role_errors + layout_errors + next_errors.get(s.slug, [])
+            if errors:
                 had_errors = True
                 console.print(f"[red]ERROR[/red] {s.slug}: validation failed")
-                for err in role_errors + layout_errors:
+                for err in errors:
                     console.print(f"  {escape(str(err))}")
         if had_errors:
             raise typer.Exit(1)
@@ -1768,12 +1792,14 @@ def _emit_guide_videos(
     errors = 0
     for guide_tag, results in results_by_tag.items():
         role = guide_tag.replace("user-guide-", "")
+        siblings = assembler.scenarios_for_tag(scenarios_dir, guide_tag) if options.outro_next else {}
         for slug, locale_results in results.items():
             for key, result in locale_results.items():
                 if result.get("status") != "success":
                     continue
                 locale, _, layout = key.partition("/")
                 page = Path(result["html"])
+                outro = ""
                 try:
                     scenario = assembler.scenario_by_slug(scenarios_dir, slug)
                     manifest = assembler.prepare_video_manifest(
@@ -1785,6 +1811,9 @@ def _emit_guide_videos(
                         layout=layout or None,
                         title=result.get("title"),
                     )
+                    if options.outro_next:
+                        upcoming = assembler.next_titles(scenario, locale, siblings)
+                        outro = next_up_line(locale, upcoming[0][1]) if upcoming else ""
                 except Exception as e:
                     console.print(f"  [yellow]SKIP[/yellow] {escape(slug)} ({escape(key)}): {escape(str(e))}")
                     continue
@@ -1796,6 +1825,7 @@ def _emit_guide_videos(
                         locale=locale,
                         layout=layout or None,
                         title=result.get("title", slug),
+                        outro=outro,
                     )
                 )
 

@@ -1,5 +1,5 @@
 /**
- * The six DOM events the overlay dispatches on its host element — bubbling
+ * The seven DOM events the overlay dispatches on its host element — bubbling
  * and composed, JSON-only details. Colon-free names on purpose: Angular
  * templates read ``(a:b)`` as a global event target.
  */
@@ -25,7 +25,10 @@ export interface TourStepPosition extends TourEventMeta {
 export interface TourEventDetailMap {
   'tour-start': TourEventMeta & { total: number; source: TourSourceKind; resumed: boolean; entryNavigated: boolean };
   'tour-step': TourStepPosition & { advance: AdvanceKind; reason: StepReason };
-  'tour-complete': TourEventMeta & { total: number };
+  /** ``next``: the tours that can follow (ids), first one first — what the end card offers. */
+  'tour-complete': TourEventMeta & { total: number; next: string[] };
+  /** The user picked ``nextTourId`` on the end card of ``tourId``; it starts right after this event. */
+  'tour-next': TourEventMeta & { nextTourId: string };
   'tour-dismiss': TourStepPosition & { via: DismissVia; reason?: string };
   'tour-offpath': TourStepPosition & { reason: 'target-lost' };
   'tour-error': TourErrorDetail;

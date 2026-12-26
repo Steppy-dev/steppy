@@ -12,6 +12,9 @@ const outPath = resolve(__dirname, '../schema/guide.schema.json');
 const jsonSchema = zodToJsonSchema(GuideManifestSchema, {
   name: 'GuideManifest',
   target: 'jsonSchema7',
+  // An object that drops unknown keys (the manifest itself) accepts them; one
+  // declared .strict() still says additionalProperties: false.
+  removeAdditionalStrategy: 'strict',
 });
 
 mkdirSync(dirname(outPath), { recursive: true });

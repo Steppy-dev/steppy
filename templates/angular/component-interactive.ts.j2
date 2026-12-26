@@ -11,6 +11,9 @@
 import {
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+{% if next_guides %}
+  ElementRef,
+{% endif %}
   inject,
 {% if has_multiple_layouts %}
   input,
@@ -19,11 +22,18 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+{% if next_guides %}
+import { ActivatedRoute, Router } from '@angular/router';
+{% endif %}
 import { map, startWith } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 
 const PLAYER_BUNDLE_URL = '/assets/{{ role }}/steppy-player.js';
 const MANIFEST_URL = '/assets/{{ role }}/{{ slug }}/guide.json';
+{% if next_guides %}
+// The rendering to open per suggested guide, when it is not the one it starts on.
+const NEXT_MODES: Record<string, string> = {{ next_modes | tojson }};
+{% endif %}
 let playerScriptLoading: Promise<void> | null = null;
 
 function ensurePlayerLoaded(): Promise<void> {
@@ -78,6 +88,11 @@ function ensurePlayerLoaded(): Promise<void> {
 })
 export class {{ class_name }}InteractiveComponent implements OnInit {
   private readonly translate = inject(TranslateService);
+{% if next_guides %}
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+{% endif %}
 
   readonly manifestUrl = MANIFEST_URL;
 {% if has_multiple_layouts %}
@@ -106,6 +121,26 @@ export class {{ class_name }}InteractiveComponent implements OnInit {
   );
 
   ngOnInit(): void {
+{% if next_guides %}
+    // Not a template binding: Angular reads "(steppy:next)" as an event of a
+    // global target named "steppy". The event bubbles up to this component.
+    this.host.nativeElement.addEventListener('steppy:next', (event) => this.openNext(event));
+{% endif %}
     void ensurePlayerLoaded();
   }
+{% if next_guides %}
+
+  // A pick in the player's "Up next" block. A guide goes through the router;
+  // an outside address (no slug) is left to the browser.
+  private openNext(event: Event): void {
+    const slug = (event as CustomEvent<{ nextSlug: string | null }>).detail.nextSlug;
+    if (!slug) return;
+    event.preventDefault();
+    const mode = NEXT_MODES[slug];
+    void this.router.navigate(['../', slug], {
+      relativeTo: this.route,
+      queryParams: mode ? { mode } : {},
+    });
+  }
+{% endif %}
 }

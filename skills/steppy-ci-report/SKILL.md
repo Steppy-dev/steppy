@@ -165,7 +165,8 @@ of a tour that quietly breaks in production. The replay:
 3. for each tour step, checks the popover shows that step anchored on the element it acts
    on (the spotlight around its centre, the popover not covering it), performs **the
    scenario's own action code** for it, and checks the tour moved on;
-4. checks `tour-complete` fired and no `tour-error` did.
+4. checks `tour-complete` fired and no `tour-error` did. The end card of a tour with
+   `next` tours is off during a replay.
 
 Because it lives in the scenario's file, `--scenario` / `--tag` selection, `--workers N`,
 `lastfailed` and JUnit treat it like its scenario — running the replay needs no extra
@@ -755,6 +756,6 @@ only — cache that file between CI runs or the history evaporates), and
 `steppy run --upload` hands a run to Steppy Cloud if the project has one.
 
 Nor is there an **analytics backend for in-app tours**. The overlay sends nothing anywhere:
-its events (`tour-start`, `tour-step`, `tour-complete`, `tour-dismiss`, `tour-offpath`,
-`tour-error`) stay in the page, for the app's own analytics if it has any. CI replays prove
+its events (`tour-start`, `tour-step`, `tour-complete`, `tour-next`, `tour-dismiss`,
+`tour-offpath`, `tour-error`) stay in the page, for the app's own analytics if it has any. CI replays prove
 a tour *works*; whether real users finish it is the app's question, not this pipeline's.

@@ -52,8 +52,23 @@ passthrough), you do **not** need to configure
 ### Events
 
 `@ready`, `@step`, `@hotspot`, `@locale-change`, `@variant-change`,
-`@complete`, `@error` — each payload is the corresponding `steppy:*`
+`@complete`, `@next`, `@error` — each payload is the corresponding `steppy:*`
 CustomEvent's `detail`.
+
+`@next` fires when the reader picks one of the guides suggested at the end (the
+scenario's `next:` list). Its second argument is the event itself: cancel it to
+open the guide with your own router instead of following the link.
+
+```vue
+<SteppyGuide
+  src="/guides/create-invoice/guide.json"
+  @next="({ nextSlug }, event) => {
+    if (!nextSlug) return; // an outside address: let the browser follow it
+    event.preventDefault();
+    router.push(`/help/${nextSlug}`);
+  }"
+/>
+```
 
 ### Imperative navigation
 

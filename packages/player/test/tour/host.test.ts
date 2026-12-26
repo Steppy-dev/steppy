@@ -16,7 +16,7 @@ import { TOUR_HOST_TAG, TOUR_RESUME_STORAGE_KEY, TOURS_KILL_SWITCH_GLOBAL } from
 import { settle, stubDom, type StubDom } from './helpers.js';
 
 const DIR = resolve(__dirname, '../../../../contracts/fixtures/tours/valid');
-const FILES = ['tours.manifest.json', 'create-invoice.en.json', 'create-invoice.fr.json', 'send-invoice.en.json', 'send-invoice.fr.json'];
+const FILES = ['tours.manifest.json', 'create-invoice.en.json', 'create-invoice.fr.json', 'send-invoice.en.json', 'send-invoice.fr.json', 'remove-inactive-customers.en.json', 'remove-inactive-customers.fr.json'];
 const APP = `
   <div data-testid="invoice-list" data-rect="0,0,800,400">
     <button data-testid="new-invoice-btn" data-rect="20,20,120,32">New invoice</button>
@@ -31,8 +31,13 @@ let host: SteppyTourHost;
 let events: { type: string; detail: Record<string, unknown> }[];
 let unlisten: (() => void)[] = [];
 
-function serve(): void {
-  const body = Object.fromEntries(FILES.map((f) => [`${location.origin}/tours/${f}`, readFileSync(resolve(DIR, f), 'utf8')]));
+/** The golden files, ``patch`` merged into the named ones. */
+function serve(patch: Record<string, object> = {}): void {
+  const read = (f: string) => {
+    const text = readFileSync(resolve(DIR, f), 'utf8');
+    return patch[f] ? JSON.stringify({ ...JSON.parse(text), ...patch[f] }) : text;
+  };
+  const body = Object.fromEntries(FILES.map((f) => [`${location.origin}/tours/${f}`, read(f)]));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => (body[url] ? new Response(body[url]) : new Response('missing', { status: 404 }))),
@@ -665,5 +670,172 @@ describe("a click on an information step's target", () => {
     expect(host.current!.stepId).toBe('invoice-title');
     app('invoice-list').click();
     expect(list.clicks).toBeGreaterThan(0);
+  });
+});
+
+describe('the end card', () => {
+  const NEXT = ['remove-inactive-customers', 'send-invoice', 'tour-of-another-build'];
+  const card = () => part('card');
+  const offers = () => [...root().querySelectorAll<HTMLElement>('[part~="next-tour"]')];
+  const escape = (el: Element = document.body) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+
+  beforeEach(() => {
+    serve({ 'create-invoice.en.json': { next: NEXT }, 'create-invoice.fr.json': { next: NEXT }, 'send-invoice.en.json': { next: ['create-invoice', 'remove-inactive-customers'] } });
+  });
+
+  /** From the last step to the end of the tour, with the Done button. */
+  async function finish(options: Record<string, unknown> = {}): Promise<void> {
+    await begin('create-invoice', { step: 'invoice-detail', ...options });
+    press(part('next')!);
+    await tick();
+  }
+
+  it('offers the tours that can start from here, once the tour is over', async () => {
+    let atComplete: unknown;
+    host.addEventListener('tour-complete', () => (atComplete = { active: host.isActive, card: card() }), { once: true });
+    await finish();
+    // send-invoice opens on /invoices/:invoiceId, which this tour never knew; the third is in no manifest.
+    expect(of('tour-complete').map((e) => e.detail)).toEqual([{ tourId: 'create-invoice', buildId: 'demo-0001', locale: 'en', total: 5, next: ['remove-inactive-customers'] }]);
+    expect(atComplete).toEqual({ active: false, card: null });
+    expect(host.isActive).toBe(false);
+    expect(host.current).toBeNull();
+    expect(sessionStorage.getItem(TOUR_RESUME_STORAGE_KEY)).toBeNull();
+
+    expect(card()!.getAttribute('role')).toBe('dialog');
+    expect(part('title')!.textContent).toBe('Up next');
+    expect(offers().map((o) => [o.dataset.nextTourId, o.querySelector('span')!.textContent])).toEqual([['remove-inactive-customers', 'Remove inactive customers']]);
+    expect(part('close')!.textContent!.trim()).toBe('Close');
+    expect(card()!.hasAttribute('data-placed')).toBe(true);
+    expect(host.shadowRoot!.activeElement).toBe(offers()[0]);
+  });
+
+  it('offers a tour on a parameter route when the finished one knew the value, and passes only that on', async () => {
+    const navigate = vi.fn();
+    host.navigate = navigate;
+    await finish({ params: { invoiceId: '42', tab: 'lines' } });
+    expect(of('tour-complete')[0]!.detail.next).toEqual(['remove-inactive-customers', 'send-invoice']);
+    expect(offers().map((o) => o.getAttribute('part'))).toEqual(['button next-tour primary', 'button next-tour secondary']);
+    navigate.mockClear();
+    press(offers()[1]!);
+    await tick();
+    expect(of('tour-next').map((e) => e.detail)).toEqual([{ tourId: 'create-invoice', buildId: 'demo-0001', locale: 'en', nextTourId: 'send-invoice' }]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]![0]).toBe('/invoices/42');
+    expect(card()).toBeNull();
+    expect(host.current!.tourId).toBe('send-invoice');
+    expect(events.map((e) => e.type).filter((t) => t !== 'tour-step')).toEqual(['tour-start', 'tour-complete', 'tour-next', 'tour-start']);
+  });
+
+  it('closes as before when nothing can follow', async () => {
+    serve({ 'create-invoice.en.json': { next: ['send-invoice'] } });
+    await finish();
+    expect(of('tour-complete')[0]!.detail.next).toEqual([]);
+    expect(root().querySelector('[part~="layer"]')).toBeNull();
+  });
+
+  it('closes silently: the button, Escape, stop() and disabled', async () => {
+    const ways: (() => void)[] = [() => press(part('close')!), () => escape(), () => host.stop(), () => (host.disabled = true)];
+    for (const close of ways) {
+      host.disabled = false;
+      await finish();
+      expect(card()).not.toBeNull();
+      close();
+      await tick();
+      expect(root().querySelector('[part~="layer"]')).toBeNull();
+    }
+    expect(of('tour-dismiss')).toEqual([]);
+    expect(of('tour-next')).toEqual([]);
+    expect(of('tour-complete')).toHaveLength(ways.length);
+  });
+
+  it("leaves an Escape meant for the app's dialog, and gives the focus back when it closes", async () => {
+    const save = app('save-invoice-btn');
+    save.focus();
+    await finish();
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog"><button id="in-dialog">x</button></div>');
+    escape(document.getElementById('in-dialog')!);
+    await tick();
+    expect(card()).not.toBeNull();
+    save.focus();
+    offers()[0]!.focus();
+    escape();
+    await tick();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('ignores the key press that finished the tour', async () => {
+    await finish();
+    const enter = () => offers()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    enter();
+    await tick();
+    expect(of('tour-next')).toEqual([]);
+    dom.scheduler.advance(400);
+    enter();
+    await tick();
+    expect(of('tour-next')).toHaveLength(1);
+  });
+
+  it("nextCard 'off' shows nothing and leaves the list to the app", async () => {
+    host.nextCard = 'off';
+    await finish();
+    expect(of('tour-complete')[0]!.detail.next).toEqual(['remove-inactive-customers']);
+    expect(root().querySelector('[part~="layer"]')).toBeNull();
+    host.nextCard = 'auto';
+    await finish();
+    expect(card()).not.toBeNull();
+    host.setAttribute('next-card', 'off');
+    await tick();
+    expect(card()).toBeNull();
+  });
+
+  it('gives way to a tour the app starts, here or on another host', async () => {
+    await finish();
+    expect(await begin('create-invoice')).toBe(true);
+    expect(card()).toBeNull();
+    expect(host.current!.stepId).toBe('new-invoice-btn');
+    host.stop();
+    await finish();
+    expect(card()).not.toBeNull();
+    const other = await mount();
+    expect(await other.start('create-invoice')).toBe(true);
+    await tick();
+    expect(card()).toBeNull();
+    expect(other.isActive).toBe(true);
+    other.stop();
+    other.remove();
+  });
+
+  it('lets a tour-complete listener start the next tour itself', async () => {
+    let started: Promise<boolean> | undefined;
+    host.nextCard = 'off';
+    host.addEventListener('tour-complete', (e) => (started = host.start(e.detail.next[0]!)), { once: true });
+    await finish();
+    expect(await started).toBe(true);
+    await tick();
+    expect(host.current!.tourId).toBe('remove-inactive-customers');
+  });
+
+  it('speaks the language the next tour will, and follows a switch', async () => {
+    host.locale = 'fr';
+    await finish();
+    expect(part('layer')!.getAttribute('lang')).toBe('fr');
+    expect(part('title')!.textContent).toBe('À suivre');
+    expect(offers()[0]!.querySelector('span')!.textContent).toBe('Retirer les clients inactifs');
+    expect(part('close')!.textContent!.trim()).toBe('Fermer');
+    host.locale = '';
+    document.documentElement.lang = 'en-GB';
+    await tick();
+    expect(offers()[0]!.querySelector('span')!.textContent).toBe('Remove inactive customers');
+  });
+
+  it('goes with the element', async () => {
+    await finish();
+    const el = host;
+    el.remove();
+    await settle();
+    document.body.append(el);
+    await tick();
+    expect(card()).toBeNull();
   });
 });

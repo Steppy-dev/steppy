@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import type {
+  NextCardMode,
   TargetClickMode,
   TourAppearance,
   TourEventDetailMap,
@@ -81,11 +82,14 @@ export class SteppyToursComponent {
   readonly theme = input<TourTheme>();
   readonly appearance = input<TourAppearance>();
   readonly infoTargetClick = input<TargetClickMode>();
+  readonly nextCard = input<NextCardMode>();
   readonly source = input<TourSource | null>();
 
   readonly tourStart = output<TourEventDetailMap['tour-start']>();
   readonly tourStep = output<TourEventDetailMap['tour-step']>();
   readonly tourComplete = output<TourEventDetailMap['tour-complete']>();
+  /** The user picked a tour on the end card; it starts right after. */
+  readonly tourNext = output<TourEventDetailMap['tour-next']>();
   readonly tourDismiss = output<TourEventDetailMap['tour-dismiss']>();
   readonly tourOffpath = output<TourEventDetailMap['tour-offpath']>();
   readonly tourError = output<TourEventDetailMap['tour-error']>();
@@ -104,6 +108,7 @@ export class SteppyToursComponent {
     'tour-start': this.tourStart,
     'tour-step': this.tourStep,
     'tour-complete': this.tourComplete,
+    'tour-next': this.tourNext,
     'tour-dismiss': this.tourDismiss,
     'tour-offpath': this.tourOffpath,
     'tour-error': this.tourError,
@@ -127,6 +132,7 @@ export class SteppyToursComponent {
       baseZIndex: this.baseZIndex() ?? c.baseZIndex,
       appearance: this.appearance() ?? c.appearance,
       infoTargetClick: this.infoTargetClick() ?? c.infoTargetClick,
+      nextCard: this.nextCard() ?? c.nextCard,
     };
   });
 

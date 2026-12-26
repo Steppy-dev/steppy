@@ -90,6 +90,8 @@ def tour_file_payload(tour: CompiledTour, locale: str, build_id: str) -> dict:
     }
     if locale in tour.guide_urls:
         payload["guideUrl"] = tour.guide_urls[locale]
+    if tour.next:
+        payload["next"] = list(tour.next)
     return payload
 
 

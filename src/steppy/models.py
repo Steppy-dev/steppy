@@ -13,6 +13,7 @@ from .durations import DurationSyntaxError, parse_ms
 from .exclusive import normalize_group_name
 from .locales import base_language, normalize_locale, validate_locale_tag
 from .masks import merge_masks, normalize_masks
+from .next_guides import MAX_NEXT, http_url_problem
 from .presets import PRESETS, IDP_PRESETS
 from .provenance import ENVIRONMENT_MAX, MetadataError, clean_environment
 from .testids import check_test_id_attribute
@@ -1260,6 +1261,86 @@ class ScenarioTour(BaseModel):
         return v
 
 
+def _next_text(value: Any, field: str) -> Any:
+    """Check a ``next`` entry's ``title``/``description``: one line of plain text, per locale or not.
+
+    Line breaks are folded to spaces: the text ends up in a link, and in a list
+    item of the Markdown guide, neither of which can hold one.
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        text = " ".join(value.split())
+        if not text:
+            raise ValueError(f"next {field} must not be empty")
+        return text
+    if not isinstance(value, dict):
+        raise ValueError(f"next {field} must be a string or a {{locale: text}} map")
+    if not value:
+        raise ValueError(f"next {field} map must not be empty")
+    out: dict[str, str] = {}
+    for locale, text in value.items():
+        validate_locale_tag(locale)
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"next {field} for {locale!r} must be a non-empty string")
+        out[locale] = " ".join(text.split())
+    return out
+
+
+class NextEntry(BaseModel):
+    """One entry of a scenario's ``next:`` list — what to propose once this one is done.
+
+    Either ``scenario`` (the target's slug: its file name without ``.md``, the
+    one identity its guide and its tour share) or ``url`` (an http(s) address,
+    shown in guides only). ``title`` defaults to the target guide's or tour's own
+    title and is required for a ``url``; ``description`` is one optional sentence.
+
+    Whether the target exists is checked against the scenarios on disk in
+    ``parser.validate_scenario_next``.
+    """
+
+    scenario: Optional[str] = None
+    url: Optional[str] = None
+    title: Optional[Union[str, dict[str, str]]] = None
+    description: Optional[Union[str, dict[str, str]]] = None
+
+    class Config:
+        extra = "forbid"
+
+    @field_validator("scenario")
+    @classmethod
+    def validate_scenario(cls, v):
+        if v is None:
+            return v
+        if not v.strip():
+            raise ValueError("next scenario must not be empty")
+        return v.strip()
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        problem = http_url_problem(v)
+        if problem:
+            raise ValueError(f"next {problem}")
+        return v
+
+    @field_validator("title", "description", mode="before")
+    @classmethod
+    def validate_text(cls, v, info):
+        return _next_text(v, info.field_name)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> "NextEntry":
+        if (self.scenario is None) == (self.url is None):
+            raise ValueError("a next entry needs exactly one of 'scenario' and 'url'")
+        if self.url is not None and self.title is None:
+            raise ValueError(f"next url {self.url!r} needs a 'title'")
+        return self
+
+
 class Scenario(BaseModel):
     """A scenario with metadata and steps."""
 
@@ -1297,6 +1378,12 @@ class Scenario(BaseModel):
     # In-app tour opt-in (``tour: true`` or a ``tour:`` block). Absent ⇒ the
     # project default ``tours.default``; inert unless ``tours.enabled``.
     tour: Optional[ScenarioTour] = None
+
+    # What to propose once this scenario's guide or tour is finished: 1 to 3
+    # scenarios or addresses, the first one being the main suggestion. Read by
+    # the guide build and the tours compiler only — it has no effect on the
+    # tests. Absent ⇒ byte-identical output.
+    next: Optional[list[NextEntry]] = None
 
     # Steps parsed from the body
     steps: list[Step] = Field(default_factory=list)
@@ -1370,6 +1457,29 @@ class Scenario(BaseModel):
         if isinstance(v, bool):
             return {"enabled": v}
         raise ValueError("'tour' must be true, false, or a block {enabled, id, title, entry, role, guide_slug}")
+
+    @field_validator("next", mode="before")
+    @classmethod
+    def normalize_next(cls, v):
+        """Accept the short form (``- editor--send-invoice``) next to the block form."""
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            raise ValueError("'next' must be a list of 1 to 3 scenario slugs or {scenario | url, title, description}")
+        if not 1 <= len(v) <= MAX_NEXT:
+            raise ValueError(f"'next' must list 1 to {MAX_NEXT} entries (got {len(v)})")
+        return [{"scenario": item} if isinstance(item, str) else item for item in v]
+
+    @field_validator("next")
+    @classmethod
+    def validate_next_unique(cls, v):
+        seen: set[str] = set()
+        for entry in v or []:
+            target = entry.scenario or entry.url
+            if target in seen:
+                raise ValueError(f"'next' points to {target!r} twice")
+            seen.add(target)
+        return v
 
     def tour_opted_in(self, project_default: bool) -> bool:
         """Whether this scenario produces an in-app tour, given ``tours.default``."""
@@ -2388,6 +2498,9 @@ class VideoConfig(BaseModel):
     jpeg_quality: int = Field(default=90, ge=1, le=100)
     intro_ms: int = Field(default=1200, ge=0)
     outro_ms: int = Field(default=1500, ge=0)
+    # Name the guide's first ``next`` guide on the end card. Off by default:
+    # renaming a guide then re-renders every video that announces it.
+    outro_next: bool = False
     hold_ms: int = Field(default=700, ge=0)
     min_step_ms: int = Field(default=1500, ge=0)
     narration_pad_ms: int = Field(default=400, ge=0)

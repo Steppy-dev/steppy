@@ -16,3 +16,10 @@
 ![Étape {{ step.index }}]({{ step.screenshot }})
 
 {% endfor %}
+{% if next_guides %}
+## {{ next_label }}
+
+{% for guide in next_guides %}
+- [{{ guide.title }}]({{ guide.href }}){% if guide.description %} — {{ guide.description }}{% endif +%}
+{% endfor %}
+{% endif %}

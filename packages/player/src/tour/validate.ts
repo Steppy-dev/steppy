@@ -20,6 +20,7 @@ import {
   MAX_LAYOUTS,
   MAX_LOCALES,
   MAX_MEDIA_QUERY_CHARS,
+  MAX_NEXT,
   MAX_ROUTE_CHARS,
   MAX_STEPS,
   MAX_TEXT_CHARS,
@@ -89,6 +90,8 @@ export interface TourFile {
   readonly title: string;
   readonly guideUrl: string | null;
   readonly entry: TourEntry | null;
+  /** Ids of the tours to suggest once this one is finished. */
+  readonly next: readonly string[];
   readonly steps: readonly TourStep[];
 }
 
@@ -381,6 +384,20 @@ export function validateTour(raw: unknown, ctx: TourContext): Result<TourFile> {
   const tourEntry = root.entry === undefined ? (c.fail('entry', 'is required (null for none)'), null) : c.entry(root.entry, 'entry');
   if ((tourEntry?.route ?? null) !== (entry.entry?.route ?? null)) c.fail('entry', "must equal the manifest's entry");
 
+  const next: string[] = [];
+  if (root.next !== undefined && root.next !== null) {
+    if (!Array.isArray(root.next) || root.next.length < 1 || root.next.length > MAX_NEXT) {
+      c.fail('next', `must list 1..${MAX_NEXT} tours`);
+    } else {
+      root.next.forEach((v, i) => {
+        const id = c.str(v, `next.${i}`, RX.tourId);
+        if (id === null) return;
+        if (id === entry.id || next.includes(id)) c.fail(`next.${i}`, 'is this tour, or is listed twice');
+        next.push(id);
+      });
+    }
+  }
+
   const steps: TourStep[] = [];
   const ids = new Set<string>();
   const layoutNames = Object.keys(manifest.layouts ?? {});
@@ -442,6 +459,7 @@ export function validateTour(raw: unknown, ctx: TourContext): Result<TourFile> {
       title,
       guideUrl,
       entry: tourEntry,
+      next: Object.freeze(next),
       steps: Object.freeze(steps),
     }),
   };

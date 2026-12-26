@@ -322,3 +322,19 @@ def test_video_cache_refuses_both_scopes_at_once(project):
     result = runner.invoke(app, ["video", "cache", "--tts", "--video"])
     assert result.exit_code == 2
     assert "mutually exclusive" in result.output
+
+
+# ── video.outro_next ────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("outro_next, outro", [("true", "À suivre\u00a0: Envoyer"), ("false", "")])
+def test_the_end_card_names_the_next_guide_when_asked(project, rendered, outro_next, outro):
+    (project / "config.yaml").write_text(CONFIG_YAML + f"video:\n  outro_next: {outro_next}\n", encoding="utf-8")
+    path = project / "scenarios" / "invoices.md"
+    linked = _scenario("invoices").replace("guide:\n", "next: [send]\nguide:\n", 1)
+    path.write_text(linked, encoding="utf-8")
+    (project / "scenarios" / "send.md").write_text(
+        _scenario("send").replace("title: Send", "title: Envoyer"), encoding="utf-8"
+    )
+    result = runner.invoke(app, ["guide", "--tag", "user-guide-editor", "--locale", "fr", "--video"])
+    assert {job.out.stem: job.outro for job in rendered} == {"invoices": outro}, result.output

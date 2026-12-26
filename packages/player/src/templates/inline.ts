@@ -9,9 +9,11 @@ import { css, html, nothing, type TemplateResult } from 'lit';
 
 import {
   renderCounter,
+  renderDone,
   renderLayoutSelect,
   renderLocaleSelect,
   renderNext,
+  renderNextGuides,
   renderPrev,
   renderTemplateSwitcher,
 } from './controls.js';
@@ -21,21 +23,23 @@ import type { TemplateContext } from './types.js';
 export function render(ctx: TemplateContext): TemplateResult {
   const cur =
     ctx.steps.find((s) => s.status === 'current') ?? ctx.steps[ctx.currentIndex - 1];
+  // At the end the suggestions take the caption's place in the bar.
+  const next = renderNextGuides(ctx);
+  const caption = html`<span class="steppy-inline-desc"
+      >${renderInlineMarkdown(cur?.description ?? '')}</span
+    >
+    ${cur?.subLabel ? html`<span class="steppy-inline-sub">${cur.subLabel}</span>` : nothing}`;
   return html`
     <div class="steppy-tpl-inline">
       ${ctx.renderStage()}
       <div class="steppy-inline-bar">
-        ${renderCounter(ctx)}
-        <span class="steppy-inline-desc">${renderInlineMarkdown(cur?.description ?? '')}</span>
-        ${cur?.subLabel
-          ? html`<span class="steppy-inline-sub">${cur.subLabel}</span>`
-          : nothing}
+        ${next} ${renderCounter(ctx)} ${next === nothing ? caption : nothing}
         <span class="steppy-inline-controls">
           ${renderTemplateSwitcher(ctx)} ${renderLocaleSelect(ctx)} ${renderLayoutSelect(ctx)}
           ${renderPrev(ctx)} ${renderNext(ctx)}
         </span>
       </div>
-      ${ctx.completed ? html`<div class="steppy-state">${ctx.ui.done}</div>` : nothing}
+      ${renderDone(ctx)}
     </div>
   `;
 }
@@ -70,6 +74,10 @@ export const styles = css`
     font-family: var(--steppy-font-mono);
     font-size: 12px;
     color: var(--steppy-muted);
+  }
+  .steppy-inline-bar .steppy-next-guides {
+    flex: 1 1 100%;
+    padding: 6px 0;
   }
   .steppy-inline-controls {
     display: inline-flex;

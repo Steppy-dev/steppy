@@ -1,7 +1,7 @@
 /**
  * The overlay's chrome strings. They resolve against the *loaded tour file's*
  * locale, never the page's, so the buttons and the step text are always in
- * one language. ``next`` and ``progress`` are the guide player's words
+ * one language. ``next``, ``progress`` and ``nextUp`` are the guide player's words
  * (``ui/strings.ts``); a host overrides any key per locale with ``strings``.
  *
  * The ``instruction*`` keys are the generic hint a step shows when its
@@ -20,6 +20,9 @@ export interface TourStrings {
   close: string;
   skipStep: string;
   endTour: string;
+  /** Heading of the end card, over the tours to follow. */
+  nextUp: string;
+  closeCard: string;
   resume: string;
   paused: string;
   dialogLabel: string;
@@ -42,6 +45,7 @@ export const DEFAULT_TOUR_STRINGS: Record<string, TourStrings> = {
     close: 'Close the tour',
     skipStep: 'Skip this step',
     endTour: 'End the tour',
+    closeCard: 'Close',
     resume: 'Resume tour',
     paused: 'Tour paused',
     dialogLabel: 'Guided tour',
@@ -60,6 +64,7 @@ export const DEFAULT_TOUR_STRINGS: Record<string, TourStrings> = {
     close: 'Fermer la visite',
     skipStep: 'Passer cette étape',
     endTour: 'Terminer la visite',
+    closeCard: 'Fermer',
     resume: 'Reprendre la visite',
     paused: 'Visite en pause',
     dialogLabel: 'Visite guidée',
@@ -78,6 +83,7 @@ export const DEFAULT_TOUR_STRINGS: Record<string, TourStrings> = {
     close: 'Rondleiding sluiten',
     skipStep: 'Deze stap overslaan',
     endTour: 'Rondleiding beëindigen',
+    closeCard: 'Sluiten',
     resume: 'Rondleiding hervatten',
     paused: 'Rondleiding gepauzeerd',
     dialogLabel: 'Rondleiding',
@@ -96,6 +102,7 @@ export const DEFAULT_TOUR_STRINGS: Record<string, TourStrings> = {
     close: 'Tour schließen',
     skipStep: 'Diesen Schritt überspringen',
     endTour: 'Tour beenden',
+    closeCard: 'Schließen',
     resume: 'Tour fortsetzen',
     paused: 'Tour pausiert',
     dialogLabel: 'Geführte Tour',

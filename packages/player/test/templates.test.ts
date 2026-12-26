@@ -345,6 +345,42 @@ describe('per-template chrome', () => {
   });
 });
 
+// ── End of the guide ─────────────────────────────────────────────────────
+
+describe('step statuses at the end of the guide', () => {
+  const statuses = (el: SteppyGuide): string[] =>
+    Array.from(root(el).querySelectorAll('.steppy-timeline .steppy-step')).map(
+      (row) => /steppy-step--(\w+)/.exec(row.className)![1]!,
+    );
+
+  async function finish(steps: number): Promise<SteppyGuide> {
+    const { el } = await mount(manifestWith(steps, { defaultTemplate: 'sidebar' }));
+    for (let i = 0; i < steps; i += 1) {
+      el.next();
+      await vi.advanceTimersByTimeAsync(1000);
+      await el.updateComplete;
+    }
+    return el;
+  }
+
+  it('marks every step completed, the last one included', async () => {
+    const el = await finish(3);
+    expect(statuses(el)).toEqual(['completed', 'completed', 'completed']);
+    expect(root(el).querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it('gives the last step back its current status when the reader goes back', async () => {
+    const el = await finish(3);
+    el.prev();
+    await el.updateComplete;
+    expect(statuses(el)).toEqual(['completed', 'current', 'upcoming']);
+
+    el.goTo(3);
+    await el.updateComplete;
+    expect(statuses(el)).toEqual(['completed', 'completed', 'current']);
+  });
+});
+
 // ── Inline-markdown emphasis in body text ────────────────────────────────
 
 describe('markdown emphasis in body text', () => {
@@ -398,8 +434,8 @@ describe('template registry', () => {
     expect([...ALL_TEMPLATES].sort()).toEqual(Object.keys(TEMPLATES).sort());
   });
 
-  it('templateStyles carries base styles plus one entry per template', () => {
-    expect(templateStyles).toHaveLength(Object.keys(TEMPLATES).length + 1);
+  it('templateStyles carries base and end-block styles plus one entry per template', () => {
+    expect(templateStyles).toHaveLength(Object.keys(TEMPLATES).length + 2);
   });
 
   // happy-dom computes no CSS, so nothing else in this suite can tell that the

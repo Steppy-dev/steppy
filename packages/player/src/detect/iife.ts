@@ -20,6 +20,7 @@ import {
   carryQueryAndHash,
   isBot,
   layoutForWidth,
+  matchLocale,
   resolveLayout,
   resolveLocale,
   safeStorage,
@@ -116,7 +117,18 @@ function run(): void {
 
   // ── Locale ──────────────────────────────────────────────────────────────
   let locale = cfg.pageLocale ?? cfg.defaultLocale;
-  if (cfg.locale && !bot && cfg.locales.length > 1) {
+  // A page that serves every language at one URL has no other way to be linked
+  // to in a given one, so an explicit ?lang= counts there even with detection
+  // off: it is what a link from another guide says, not a guess about the reader.
+  let applyLocale = false;
+  if (cfg.pageLocale === null && cfg.locales.length > 1) {
+    const asked = matchLocale([params.get('lang') ?? ''], cfg.locales);
+    if (asked) {
+      locale = asked;
+      applyLocale = true;
+    }
+  }
+  if (cfg.locale && !bot && !applyLocale && cfg.locales.length > 1) {
     const resolved = resolveLocale({
       param: params.get('lang'),
       stored: localeStore.get(),
@@ -126,6 +138,7 @@ function run(): void {
     });
     if (cfg.pageLocale === null) {
       locale = resolved.value;
+      applyLocale = true;
     } else if (resolved.source !== 'default' && resolved.value !== cfg.pageLocale) {
       // Nothing preferred over this page means it stays: a reader whose browser
       // matches no configured locale keeps whichever page they opened.
@@ -229,7 +242,7 @@ function run(): void {
   const onReady = (): void => {
     domReady = true;
     if (layout && multiLayout) applyLayout(layout);
-    if (cfg.pageLocale === null && cfg.locale && !bot) {
+    if (applyLocale) {
       document.querySelectorAll('steppy-guide').forEach((g) => {
         if (g.getAttribute('locale') !== locale) g.setAttribute('locale', locale);
       });

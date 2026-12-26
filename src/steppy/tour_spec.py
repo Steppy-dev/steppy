@@ -45,7 +45,7 @@ STEP_TOUR_MODES = ("skip", "keep", "start", "end")
 
 #: DOM events the overlay dispatches (bubbling, composed). Colon-free on
 #: purpose: Angular templates read ``(a:b)`` as a global event target.
-TOUR_EVENTS = ("tour-start", "tour-step", "tour-complete", "tour-dismiss", "tour-offpath", "tour-error")
+TOUR_EVENTS = ("tour-start", "tour-step", "tour-complete", "tour-next", "tour-dismiss", "tour-offpath", "tour-error")
 
 #: ``tour-error`` reasons.
 TOUR_ERROR_REASONS = ("target-timeout", "entry-params", "load-failed", "schema-unsupported", "invalid-data")
@@ -74,6 +74,8 @@ TOUR_PARTS = (
     "resume",
     "pill",
     "guide-link",
+    "card",
+    "next-tour",
 )
 
 #: Attributes the overlay sets on its bubble (``section[part~=bubble]``). The
@@ -108,6 +110,8 @@ MEDIA_QUERY_PATTERN = r"^[A-Za-z0-9 :().,<>=/_-]{1,256}$"
 # ── Limits (a hostile payload must not be able to freeze the page) ────────────
 
 MAX_TOURS = 500
+#: The follow-ups a scenario may list (``next:``), for its guides as for its tour.
+MAX_NEXT = 3
 MAX_STEPS = 100
 MAX_LOCALES = 32
 MAX_LAYOUTS = 16

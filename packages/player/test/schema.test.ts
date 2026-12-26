@@ -275,11 +275,10 @@ describe('parseManifest — cross-field validation', () => {
 });
 
 describe('parseManifest — strict mode', () => {
-  it('rejects unknown top-level keys', () => {
-    const m = { ...makeManifest(), unexpected: 'nope' };
-    const result = parseManifest(m);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('schema_invalid');
+  it('drops unknown top-level keys: a player outlives the guides it was released with', () => {
+    const result = parseManifest({ ...makeManifest(), unexpected: 'nope' });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.manifest).toEqual(makeManifest());
   });
 
   it('rejects unknown keys inside a cursor target', () => {

@@ -284,6 +284,14 @@ the app shows the screenshots Steppy Cloud serves. An older player resolves them
 against the app's page, which serves none: upgrade `@steppy/player` to 0.11.1 or
 later.
 
+The same goes for a guide that suggests what to read next (the scenario's
+`next:`): its `guide.json` gains a `next` field, which `@steppy/player` 0.11.1
+and older refuse, so they show an error instead of the guide. **Upgrade
+`@steppy/player` in every app that mounts a hosted guide before that guide uses
+`next`.** From that release on, the player ignores a top-level field it does not
+know, so a later addition will not need this order. Tour files have no such
+constraint: an older overlay ignores their `next`.
+
 ## Re-publishing and resuming
 
 A publication is identified by its files: the digest of its sorted list of paths

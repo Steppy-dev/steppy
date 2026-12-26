@@ -311,6 +311,7 @@ injected scripts and no sanitizer bypass.
 | `appearance` | `appearance` | `dark` | The default palette: `dark`, `light`, or `auto` (follows the user's colour scheme). |
 | `theme` | — | — | `{ accent: '#0b5cad', width: '360px', … }`: `--steppy-tour-*` values written onto the element, winning over the app's stylesheet. Keys and look: the `steppy-template` skill. |
 | `infoTargetClick` | `info-target-click` | `pass` | What a click on an information step's target does when the tour file does not say (the scenario's `tour-target-click` / `tours.info_target_click` win): `pass` reaches the element, `next` advances instead, `block` swallows it. Replaces any app-side capture listener that swallowed such clicks. |
+| `nextCard` | `next-card` | `auto` | The end card of a tour whose scenario lists `next:` scenarios with tours: `auto` shows it, `off` leaves it to the app (section 8). |
 
 Methods: `start(tourId, {params, step})` resolves `true` once the tour started and
 `false` when it could not (a `tour-error` says why) — it never rejects, and starting a
@@ -348,7 +349,7 @@ one test-id twice.
   ```
 
   The keys are `next`, `done`, `progress` (keep both placeholders), `close`,
-  `skipStep`, `endTour`, `resume`, `paused`, `dialogLabel`, `openGuide`,
+  `skipStep`, `endTour`, `nextUp`, `closeCard`, `resume`, `paused`, `dialogLabel`, `openGuide`,
   `notFoundTitle`, `notFoundBody` and the five `instruction*` hints
   (`DEFAULT_TOUR_STRINGS`, exported, holds the built-in tables). Missing keys fall back
   to the built-in strings for that language, else English.
@@ -435,14 +436,23 @@ The overlay runs under a strict page: no inline script, no inline `style` attrib
 
 ## 8. Events and analytics
 
-The host dispatches six events, bubbling and composed, with plain JSON details:
-`tour-start`, `tour-step`, `tour-complete`, `tour-dismiss` (with `via`: `close`,
+The host dispatches seven events, bubbling and composed, with plain JSON details:
+`tour-start`, `tour-step`, `tour-complete` (with `next`, the ids of the tours that can
+follow), `tour-next` (with `nextTourId`: the user picked one on the end card; its
+`tour-start` follows), `tour-dismiss` (with `via`: `close`,
 `escape`, `end`, `api`, `replaced`, `disabled`), `tour-offpath` and `tour-error` (with
 `reason`: `target-timeout`, `entry-params`, `load-failed`, `schema-unsupported`,
 `invalid-data`). Listen on the host (or on the adapter's outputs or `events`) and
 forward them to the app's analytics, if any. The overlay itself sends nothing anywhere
 and stores one `sessionStorage` key, `steppy:tour`, which resumes a tour across a full
 page load for 30 minutes.
+
+**Chaining tours.** Do not write an app-side "next tour" dialog: list the scenarios in
+the frontmatter's `next:` and the overlay ends on a card offering their tours, titles
+from the manifest, route params passed on. Tours of another role are left out, as are
+those needing a `:param` this one was not started with. For the app's own ending, set
+`nextCard: 'off'` and read `next` in `tour-complete`; calling `start()` from that
+listener works. `tour-complete` fires once, when the last step is done, card or not.
 
 ## 9. Turning tours off
 

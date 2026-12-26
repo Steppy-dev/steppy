@@ -40,6 +40,17 @@ export interface StepView {
   reachable: boolean;
 }
 
+/** A suggestion for after this guide, in the reader's language. */
+export interface NextGuideView {
+  /** The suggested guide, or null for an outside address. */
+  slug: string | null;
+  title: string;
+  /** May be empty. */
+  description: string;
+  /** Null when only the host knows where the guide lives; it navigates by slug. */
+  href: string | null;
+}
+
 export interface TemplateContext {
   // ── Data ───────────────────────────────────────────────────────────────
   steps: readonly StepView[];
@@ -56,6 +67,10 @@ export interface TemplateContext {
   // ── Interactive state ──────────────────────────────────────────────────
   waitingForInput: boolean;
   completed: boolean;
+  /** What to propose once completed, the main suggestion first. May be empty. */
+  nextGuides: readonly NextGuideView[];
+  /** Announce a pick to the host, which may cancel it and navigate itself. */
+  onNextGuide: (guide: NextGuideView, ev: MouseEvent) => void;
 
   // ── Navigation (gates precomputed on the engine) ───────────────────────
   onNext: () => void;

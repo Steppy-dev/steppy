@@ -60,7 +60,7 @@ describe('public API', () => {
       ].sort(),
     );
     expect(tour.TOUR_HOST_TAG).toBe('steppy-tour-host');
-    expect(tour.TOUR_EVENTS).toEqual(['tour-start', 'tour-step', 'tour-complete', 'tour-dismiss', 'tour-offpath', 'tour-error']);
+    expect(tour.TOUR_EVENTS).toEqual(['tour-start', 'tour-step', 'tour-complete', 'tour-next', 'tour-dismiss', 'tour-offpath', 'tour-error']);
     expect(customElements.get(tour.TOUR_HOST_TAG)).toBe(tour.SteppyTourHost);
   });
 

@@ -46,6 +46,7 @@ from ..tour_spec import (
     LOCALE_PATTERN,
     MAX_LAYOUTS,
     MAX_LOCALES,
+    MAX_NEXT,
     MAX_ROUTE_CHARS,
     MAX_STEPS,
     MAX_TEXT_CHARS,
@@ -206,6 +207,7 @@ class TourFile(_Strict):
     guideUrl: Optional[str] = None
     entry: Optional[TourEntry] = Field(...)
     steps: list[TourStep]
+    next: Optional[list[str]] = None
 
     @field_validator("id")
     @classmethod
@@ -240,6 +242,18 @@ class TourFile(_Strict):
             raise ValueError(f"guideUrl {v!r} must be an absolute http(s) URL without credentials")
         return v
 
+    @field_validator("next")
+    @classmethod
+    def _next(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        if v is None:
+            return v
+        if not 1 <= len(v) <= MAX_NEXT or len(set(v)) != len(v):
+            raise ValueError(f"next must list 1..{MAX_NEXT} distinct tours")
+        for tour_id in v:
+            if not is_tour_id(tour_id):
+                raise ValueError(f"next: tour id {tour_id!r} is invalid")
+        return v
+
     @field_validator("steps")
     @classmethod
     def _steps(cls, v: list[TourStep]) -> list[TourStep]:
@@ -254,6 +268,8 @@ class TourFile(_Strict):
     def _schema(self) -> "TourFile":
         if self.schema_ != TOUR_SCHEMA_VERSION:
             raise ValueError(f"schema must be {TOUR_SCHEMA_VERSION}")
+        if self.id in (self.next or ()):
+            raise ValueError(f"tour {self.id!r} suggests itself")
         return self
 
 

@@ -570,5 +570,110 @@
     "set": {
       "tours.0.files.FR": "create-invoice.FR.json"
     }
+  },
+  {
+    "name": "next",
+    "rule": "a tour may suggest 1..3 others",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "ok",
+    "python": "accept",
+    "set": {
+      "next": [
+        "send-invoice",
+        "remove-inactive-customers"
+      ]
+    }
+  },
+  {
+    "name": "next-not-in-manifest",
+    "rule": "a suggested tour the manifest lacks is hidden, not an error",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "ok",
+    "python": "accept",
+    "set": {
+      "next": [
+        "tour-of-another-build"
+      ]
+    }
+  },
+  {
+    "name": "next-empty",
+    "rule": "next lists at least one tour",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": []
+    }
+  },
+  {
+    "name": "next-too-many",
+    "rule": "next lists at most 3 tours",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ]
+    }
+  },
+  {
+    "name": "next-duplicate",
+    "rule": "next lists a tour once",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": [
+        "send-invoice",
+        "send-invoice"
+      ]
+    }
+  },
+  {
+    "name": "next-itself",
+    "rule": "a tour does not suggest itself",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": [
+        "create-invoice"
+      ]
+    }
+  },
+  {
+    "name": "next-not-an-id",
+    "rule": "next holds tour ids, never URLs",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": [
+        "https://guide.example.com/x"
+      ]
+    }
+  },
+  {
+    "name": "next-not-a-list",
+    "rule": "next is a list",
+    "kind": "tour",
+    "base": "create-invoice.en.json",
+    "player": "invalid-data",
+    "python": "reject",
+    "set": {
+      "next": "send-invoice"
+    }
   }
 ]

@@ -379,6 +379,21 @@ class AutoDetectConfig(BaseModel):
         return v
 
 
+class NextGuidesConfig(BaseModel):
+    """Where the "Up next" block at the end of a guide gets its suggestions.
+
+    A scenario's own ``next:`` list always counts. ``fromOnboarding`` puts the
+    following guide of the ``onboarding`` path in front of it, so a path already
+    described in this config is not repeated scenario by scenario.
+    """
+
+    from_onboarding: bool = Field(default=False, alias="fromOnboarding")
+
+    class Config:
+        extra = "forbid"
+        populate_by_name = True
+
+
 #: What a ``textStyles`` value may never contain: it is written verbatim into a
 #: ``<style>`` block, so each of these would end the declaration, the rule or the
 #: element (or open a comment that swallows the rest of the stylesheet); a
@@ -539,6 +554,8 @@ class BuildConfig(BaseModel):
     text_styles: Optional[TextStylesConfig] = Field(default=None, alias="textStyles")
     # Reader language / layout detection (see AutoDetectConfig).
     auto_detect: AutoDetectConfig = Field(default_factory=AutoDetectConfig, alias="autoDetect")
+    # What the end of a guide suggests, besides its scenario's `next:` list.
+    next_guides: NextGuidesConfig = Field(default_factory=NextGuidesConfig, alias="nextGuides")
 
     class Config:
         extra = "forbid"

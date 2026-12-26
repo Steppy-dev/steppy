@@ -83,6 +83,9 @@
 {% endif %}
         </header>
 
+        {% if next_blocks %}
+        <div class="steppy-video-frame">
+        {% endif %}
         <video
             id="steppy-video-player"
             class="steppy-video-player"
@@ -96,11 +99,45 @@
             <track kind="captions" srclang="{{ variant.locale }}" label="{{ variant.label }}" src="{{ variant.captions }}"{% if loop.first %} default{% endif %}>
             {% endfor %}
         </video>
+        {% if next_blocks %}
+        <div class="steppy-video-next" id="steppy-video-next" hidden></div>
+        </div>
+        {% endif %}
 
         <p class="steppy-video-downloads">
             <a id="steppy-video-download" href="{{ variants[0].src }}" download>Download MP4</a>
         </p>
+        {% for next_block in next_blocks %}
+        {% set next_block_hidden = next_block.locale != variants[0].locale %}
+        {% include "static/_next_guides.html.j2" %}
+        {% endfor %}
     </div>
+{% if next_blocks %}
+    <script>
+      // The suggestions sit under the player at all times, in the language of the
+      // version on screen, and are repeated over the picture once it has ended.
+      // Native controls stay uncovered, so replaying is one click away.
+      window.__STEPPY_VIDEO_NEXT__ = (function () {
+        const player = document.getElementById('steppy-video-player');
+        const overlay = document.getElementById('steppy-video-next');
+        const blocks = Array.from(document.querySelectorAll('.steppy-next-guides[data-steppy-next-locale]'));
+        function hide() { overlay.hidden = true; }
+        player.addEventListener('ended', function () {
+          const block = blocks.find(function (b) { return !b.hidden; });
+          if (!block) return;
+          overlay.replaceChildren(block.cloneNode(true));
+          overlay.hidden = false;
+        });
+        player.addEventListener('play', hide);
+        player.addEventListener('seeking', hide);
+        return function (locale) {
+          hide();
+          if (!blocks.some(function (b) { return b.getAttribute('data-steppy-next-locale') === locale; })) return;
+          blocks.forEach(function (b) { b.hidden = b.getAttribute('data-steppy-next-locale') !== locale; });
+        };
+      })();
+    </script>
+{% endif %}
 {% if variants | length > 1 %}
     <script>
       (function () {
@@ -117,6 +154,9 @@
           player.setAttribute('poster', variant.poster);
           player.load();
           if (download) download.setAttribute('href', variant.src);
+          {% if next_blocks %}
+          window.__STEPPY_VIDEO_NEXT__(variant.locale);
+          {% endif %}
           document.querySelectorAll('.steppy-video-switch button').forEach(function (b) {
             if (b.getAttribute('data-variant') === key) {
               b.setAttribute('aria-current', 'true');
@@ -128,6 +168,16 @@
         document.querySelectorAll('.steppy-video-switch button').forEach(function (b) {
           b.addEventListener('click', function () { apply(b.getAttribute('data-variant')); });
         });
+        {% if honour_lang %}
+        // A link from another guide names the language its reader was using.
+        const tag = function (value) { return (value || '').toLowerCase().replace(/_/g, '-'); };
+        const lang = tag(new URLSearchParams(window.location.search).get('lang'));
+        const wanted = lang && (
+          variants.find(function (v) { return tag(v.locale) === lang; }) ||
+          variants.find(function (v) { return tag(v.locale).split('-')[0] === lang.split('-')[0]; })
+        );
+        if (wanted && wanted !== variants[0]) apply(wanted.key);
+        {% endif %}
       })();
     </script>
 {% endif %}

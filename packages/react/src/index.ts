@@ -5,7 +5,7 @@
  * It does three things and nothing more: (1) side-effect import of
  * ``@steppy/player`` so the custom element is registered, (2) reflect its
  * declarative React props onto the element's attributes/properties, and
- * (3) surface the seven ``steppy:*`` DOM events as ``on*`` callbacks.
+ * (3) surface the eight ``steppy:*`` DOM events as ``on*`` callbacks.
  *
  * This is a **foundational starter**. It will be extended (SSR guards,
  * richer typing, an inline-manifest prop, etc.) when Steppy is implemented on
@@ -63,6 +63,16 @@ export interface SteppyCompleteEvent {
   variant: string | null;
 }
 
+/** A pick among the guides suggested at the end. */
+export interface SteppyNextEvent {
+  slug: string;
+  /** The guide to open, or null for an outside address. */
+  nextSlug: string | null;
+  locale: string | null;
+  /** Where the link leads; null when only the host knows where its guides are. */
+  href: string | null;
+}
+
 /** Imperative handle exposed via ``ref`` for programmatic navigation. */
 export interface SteppyGuideHandle {
   next(): void;
@@ -93,6 +103,8 @@ export interface SteppyGuideProps {
   onLocaleChange?: (detail: SteppyChangeEvent) => void;
   onVariantChange?: (detail: SteppyChangeEvent) => void;
   onComplete?: (detail: SteppyCompleteEvent) => void;
+  /** Call ``event.preventDefault()`` to navigate yourself instead of following the link. */
+  onNext?: (detail: SteppyNextEvent, event: CustomEvent<SteppyNextEvent>) => void;
   onError?: (detail: SteppyParseError) => void;
 }
 
@@ -115,6 +127,7 @@ const EVENT_TO_PROP = {
   'steppy:locale': 'onLocaleChange',
   'steppy:variant': 'onVariantChange',
   'steppy:complete': 'onComplete',
+  'steppy:next': 'onNext',
   'steppy:error': 'onError',
 } as const;
 
@@ -163,9 +176,12 @@ export const SteppyGuide = forwardRef(function SteppyGuide(
     const disposers = Object.entries(EVENT_TO_PROP).map(([evt, propName]) => {
       const listener = (e: Event) => {
         const handler = propsRef.current[propName as keyof SteppyGuideProps] as
-          | ((detail: unknown) => void)
+          | ((detail: unknown, event?: Event) => void)
           | undefined;
-        handler?.((e as CustomEvent).detail);
+        const { detail } = e as CustomEvent;
+        // The one event a host can cancel, so the only one handed over whole.
+        if (evt === 'steppy:next') handler?.(detail, e);
+        else handler?.(detail);
       };
       el.addEventListener(evt, listener);
       return () => el.removeEventListener(evt, listener);

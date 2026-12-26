@@ -19,7 +19,7 @@ const PREFIX = '[steppy-tours]';
  * The overlay itself lives in ``<steppy-tours>``, placed once in the app
  * shell; ``start()`` waits for it to be mounted and loaded (up to
  * ``readyTimeout``), so a help button can call it during startup. State is
- * built from the overlay's six events and exposed as signals; on the server
+ * built from the overlay's seven events and exposed as signals; on the server
  * every call is a no-op.
  */
 @Injectable({ providedIn: 'root' })
@@ -144,6 +144,7 @@ export class SteppyTours {
           this._current.set(null);
         }
         break;
+      case 'tour-next':
       case 'tour-offpath':
         break;
     }

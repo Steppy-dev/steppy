@@ -278,6 +278,35 @@ export const tourStyles = css`
   .pill .primary {
     border-radius: 999px;
   }
+  .offer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .layer[dir='rtl'] .arrow {
+    transform: scaleX(-1);
+  }
+  .offers {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .link {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--_pw-link);
+    text-align: start;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
   .sr-only {
     position: absolute;
     width: 1px;

@@ -128,6 +128,11 @@ def route_from_target(raw: str, base: AppBase) -> RouteResult:
     return result
 
 
+def route_params(route: Optional[str]) -> list[str]:
+    """The parameter names of a compiled route (``/invoices/:invoiceId``), in order."""
+    return [m.group(1) for seg in (route or "").split("/") if (m := _PARAM_SEG.fullmatch(seg))]
+
+
 def parse_entry_pattern(text: str) -> RouteResult:
     """Explicit ``tour.entry``: already base-relative; ``:name`` and ``{{name}}`` are params."""
     path = text.strip()

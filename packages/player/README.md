@@ -91,6 +91,30 @@ defineGuideConfig({
 and emits it as the manifest's `defaultTemplate`; it is also set as the initial
 `template` attribute on the generated host's `<steppy-guide>`.
 
+### What comes next (`next`)
+
+A manifest may carry `next`: one to three suggestions (`slug`, localized `title`,
+`description` and `href`), shown by the active template once the guide is
+completed. An `href` is resolved against `guide.json`, like a screenshot, and
+anything that is not http(s) is dropped.
+
+Picking one fires `steppy:next` with `{ slug, nextSlug, locale, href }`. The event
+is **cancelable**: `preventDefault()` keeps the browser from following the link, so
+the host can use its own router. A `null` `href` (the Angular target, whose routes
+the build cannot know) leaves the navigation to the host; `nextSlug` is `null` for
+an address outside the guides. A click with a modifier key goes to the browser and
+fires nothing.
+
+```js
+guide.addEventListener('steppy:next', (e) => {
+  if (!e.detail.nextSlug) return;
+  e.preventDefault();
+  router.push(`/help/${e.detail.nextSlug}`);
+});
+```
+
+The heading is the `nextUp` chrome string; override it through `uiStrings`.
+
 ### Engine → template API contract
 
 Templates are pure functions in `src/templates/{overlay,sidebar,inline}.ts`,
@@ -102,7 +126,8 @@ immutable `TemplateContext` (`src/templates/types.ts`) per render:
   `title` / `description` / `subLabel`, `status` (`completed|current|upcoming`),
   and `reachable` (the `goTo` gate);
 - `currentIndex`, `total`, `durationLabel`, `guideTitle`, `locale`, `ui`;
-- `waitingForInput`, `completed`;
+- `waitingForInput`, `completed`, `nextGuides` (render them only when `completed`)
+  and `onNextGuide`;
 - nav callbacks (`onNext`/`onPrev`/`onRestart`/`onGoTo`) + precomputed
   `prevDisabled`/`nextDisabled` so templates never re-implement gates;
 - switcher data + handlers (`locales`/`layouts`/`templates`, `onLocaleChange`/
@@ -128,7 +153,7 @@ UI chrome strings live in `src/i18n/ui-strings.ts`: add the key to the
 (`en`, `fr`, `nl`, `de`). Use `format(ui.key, vars)` for `{placeholder}`
 interpolation. Hosts can override per-locale via the `uiStrings` property. A
 regional locale falls back to its base language (`fr-BE` reads `fr`), then to
-English. `next` and `progress` come from `CHROME_STRINGS` in `src/ui/strings.ts`,
+English. `next`, `progress` and `nextUp` come from `CHROME_STRINGS` in `src/ui/strings.ts`,
 shared with the tour overlay.
 
 ### Design tokens

@@ -572,6 +572,50 @@ Set `target: 'static'` in the config. Emits a self-contained site with HTML page
 
 A guide gets one sibling page per extra mode — `<slug>/interactive.html` for the tour, `<slug>/video.html` for the narrated MP4 — and each guide page links whichever of them it has.
 
+### What to read next (`next`)
+
+A guide can end on one to three suggestions. They are declared once, in the
+scenario's frontmatter, and every output shows them its own way:
+
+```yaml
+---
+title: Create an invoice
+next:
+  - send-invoice                          # another scenario, by its file name
+  - scenario: remove-inactive-customers   # with its own words
+    title: {en: Tidy up the customers, fr: Trier les clients}
+    description: {en: Two minutes, once a month, fr: "Deux minutes, une fois par mois"}
+  - url: https://example.com/academy      # anywhere else (title required)
+    title: {en: Read the course, fr: Lire le cours}
+---
+```
+
+The first entry is the main one. Without a `title`, a suggestion takes the target
+guide's title from the build config.
+
+| Output | What the reader gets |
+|---|---|
+| Static page | An "Up next" block under the last step |
+| Interactive player | The same block when the guide is completed, in the three templates, and a cancelable `steppy:next` event (`onNext` in `@steppy/react`, `@next` in `@steppy/vue`) |
+| Video page | The block under the player, and over the video when it ends. `video.outro_next: true` also names the first suggestion on the MP4's end card |
+| Markdown guide (`steppy guide`) | A list of links |
+| Angular target | The same blocks, through the router |
+| In-app tour | An end card offering the suggested scenarios' tours ([docs/tours.md](docs/tours.md#next)) |
+
+Links keep the reader's language, and their mode when the target has it: an
+interactive guide opens the next one interactive, else its page. They are
+relative, so they work under a sub-path or a version prefix.
+
+`steppy validate`, `generate` and `build` fail on a scenario that does not exist,
+naming the file and the closest match; a scenario linking to itself, twice to the
+same place, or to more than three is an error too. A scenario that exists but is
+not a guide of this build (another role's, for example) is a warning and is left
+out. Loops are fine.
+
+If the site has an `onboarding` path, `nextGuides: { fromOnboarding: true }` in
+the build config suggests the path's following guide first, then the scenario's
+own list, three at most.
+
 ### Reader language and layout (`autoDetect` block)
 
 A reader should land on their own language and on the screenshots that fit their screen without touching a picker, and a pick they make should stick. `autoDetect` does that:
@@ -749,6 +793,8 @@ video:
   preset: medium
   intro_ms: 1200
   outro_ms: 1500
+  outro_next: false          # true: the end card also names the first `next` guide.
+                             # Renaming that guide then re-renders this video.
   min_step_ms: 1500          # floor on a step's on-screen time
   narration_pad_ms: 400      # breathing room after the voiceover
   branding: { logo: ./assets/logo.png, accent: '#d24f2c' }

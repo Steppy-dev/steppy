@@ -211,6 +211,21 @@
       "title": "Locale",
       "type": "string"
     },
+    "next": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Next"
+    },
     "schema": {
       "title": "Schema",
       "type": "integer"

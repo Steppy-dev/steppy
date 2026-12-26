@@ -44,4 +44,20 @@ describe('SteppyGuide (Vue wrapper)', () => {
     app.unmount();
     container.remove();
   });
+
+  it('hands steppy:next over with its event, so a host can navigate itself', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const onNext = vi.fn((_detail: unknown, event: Event) => event.preventDefault());
+    const app = createApp({ render: () => h(SteppyGuide, { src: './guide.json', onNext }) });
+    app.mount(container);
+    await tick();
+    const detail = { slug: 'a', nextSlug: 'b', locale: 'fr', href: 'https://guides.example.com/b' };
+    const event = new CustomEvent('steppy:next', { detail, bubbles: true, cancelable: true });
+    container.querySelector('steppy-guide')!.dispatchEvent(event);
+    expect(onNext).toHaveBeenCalledWith(detail, event);
+    expect(event.defaultPrevented).toBe(true);
+    app.unmount();
+    container.remove();
+  });
 });

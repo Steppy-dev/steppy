@@ -3,7 +3,7 @@
  * ``<steppy-guide>`` Lit web component shipped by ``@steppy/player``.
  *
  * It side-effect imports ``@steppy/player`` to register the element, reflects
- * its declarative props onto attributes/properties, and re-emits the seven
+ * its declarative props onto attributes/properties, and re-emits the eight
  * ``steppy:*`` DOM events as Vue events. A render function (not a template) is
  * used so no host ``compilerOptions.isCustomElement`` config is needed and the
  * colon in ``steppy:*`` event names is never handed to the template compiler.
@@ -44,6 +44,7 @@ const EVENT_TO_EMIT: Record<string, string> = {
   'steppy:locale': 'localeChange',
   'steppy:variant': 'variantChange',
   'steppy:complete': 'complete',
+  'steppy:next': 'next',
   'steppy:error': 'error',
 };
 
@@ -70,6 +71,8 @@ export const SteppyGuide = defineComponent({
     'localeChange',
     'variantChange',
     'complete',
+    /** ``(detail, event)`` — ``event.preventDefault()`` to navigate yourself. */
+    'next',
     'error',
   ],
   setup(props, { emit, expose }) {
@@ -100,9 +103,14 @@ export const SteppyGuide = defineComponent({
       apply();
       // ``emit`` is typed to the declared union; the map iteration yields a
       // plain string, so widen the call signature at this one site.
-      const emitAny = emit as (event: string, detail: unknown) => void;
+      const emitAny = emit as (event: string, ...args: unknown[]) => void;
       for (const [evt, name] of Object.entries(EVENT_TO_EMIT)) {
-        const listener = (e: Event) => emitAny(name, (e as CustomEvent).detail);
+        const listener = (e: Event) => {
+          const { detail } = e as CustomEvent;
+          // The one event a host can cancel, so the only one handed over whole.
+          if (evt === 'steppy:next') emitAny(name, detail, e);
+          else emitAny(name, detail);
+        };
         el.addEventListener(evt, listener);
         disposers.push(() => el.removeEventListener(evt, listener));
       }

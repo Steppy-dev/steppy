@@ -25,6 +25,10 @@ export interface OnboardingConfig {
   guides: string[];
 }
 
+export interface NextGuidesConfig {
+  fromOnboarding?: boolean;
+}
+
 export interface SiteConfig {
   title: LocalizedText;
 }
@@ -114,6 +118,7 @@ export interface GuideConfig {
   navbar: NavbarConfig;
   groups?: GroupConfig[];
   onboarding?: OnboardingConfig;
+  nextGuides?: NextGuidesConfig;
   seo?: SeoConfig;
   textStyles?: TextStylesConfig;
   autoDetect?: AutoDetectConfig;

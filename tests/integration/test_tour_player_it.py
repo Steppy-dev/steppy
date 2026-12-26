@@ -34,7 +34,7 @@ pytestmark = pytest.mark.skipif(
 ROOT = Path(__file__).resolve().parents[2]
 DEMO = ROOT / "fixtures" / "tour-demo"
 GOLDEN = ROOT / "contracts" / "fixtures" / "tours" / "valid"
-EVENTS = ["tour-start", "tour-step", "tour-complete", "tour-dismiss", "tour-offpath", "tour-error"]
+EVENTS = ["tour-start", "tour-step", "tour-complete", "tour-next", "tour-dismiss", "tour-offpath", "tour-error"]
 BUBBLE = 'steppy-tour-host [part~="bubble"]'
 
 _spec = importlib.util.spec_from_file_location("tour_demo_serve", DEMO / "serve.py")
@@ -191,6 +191,62 @@ def test_the_tour_by_mouse_never_blocks_the_app(open_demo):
     ]
     assert page.evaluate("sessionStorage.getItem('demo:loads')") == "1"  # the save navigated client-side
     assert page.errors == []
+
+
+# ── The end card ─────────────────────────────────────────────────────────────
+
+CARD = 'steppy-tour-host [part~="card"]'
+
+
+@pytest.fixture
+def next_tours(tmp_path) -> Path:
+    """The golden tours, with a create-invoice that suggests the two others."""
+    tours = tmp_path / "tours"
+    shutil.copytree(GOLDEN, tours)
+    for locale in ("en", "fr"):
+        path = tours / f"create-invoice.{locale}.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["next"] = ["remove-inactive-customers", "send-invoice"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+    return tours
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop", "phone"])
+def test_the_end_card_offers_the_next_tour(open_demo, next_tours, phone):
+    page = open_demo(tours_dir=next_tours, phone=phone)
+    act = page.tap if phone else page.click
+    start(page)
+    follow_create_invoice(page, touch=phone)
+    act(f'{BUBBLE}[data-step-id="invoice-detail"] [part~="next"]')
+    page.wait_for_selector(f"{CARD}[data-placed]")
+    assert events(page)[-1]["type"] == "tour-complete"
+    # send-invoice needs an invoice id this tour never knew.
+    assert events(page, "tour-complete")[0]["detail"]["next"] == ["remove-inactive-customers"]
+    assert page.locator(f'{CARD} [part~="next-tour"] span').first.text_content() == "Remove inactive customers"
+    box = page.locator(CARD).bounding_box()
+    width, height = page.viewport_size["width"], page.viewport_size["height"]
+    assert box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= width and box["y"] + box["height"] <= height
+    act(f'{CARD} [part~="next-tour"]')
+    at_step(page, "menu-btn" if phone else "nav-customers")
+    assert [e["type"] for e in events(page)[-4:]] == ["tour-complete", "tour-next", "tour-start", "tour-step"]
+    assert page.locator(CARD).count() == 0
+    assert page.evaluate("sessionStorage.getItem('demo:loads')") == "1"  # the router took it to /invoices
+    assert events(page, "tour-dismiss") == [] and page.errors == []
+
+
+def test_the_end_card_by_keyboard_under_a_strict_csp(open_demo, next_tours):
+    page = open_demo(tours_dir=next_tours, trusted_types=True)
+    start(page)
+    follow_create_invoice(page)
+    page.click(f'{BUBBLE}[data-step-id="invoice-detail"] [part~="next"]')
+    focused = "() => document.querySelector('steppy-tour-host').shadowRoot.activeElement?.getAttribute('part')"
+    poll(page, f"() => ({focused})()?.includes('next-tour')")
+    page.keyboard.press("Tab")
+    assert "close" in page.evaluate(focused)
+    page.keyboard.press("Escape")
+    poll(page, "() => !document.querySelector('steppy-tour-host').shadowRoot.querySelector('[part~=\"card\"]')")
+    assert page.evaluate("document.querySelector('steppy-tour-host').isActive") is False
+    assert events(page)[-1]["type"] == "tour-complete" and page.errors == []
 
 
 def test_the_tour_by_keyboard_only(open_demo):

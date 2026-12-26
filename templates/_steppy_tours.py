@@ -22,7 +22,7 @@ import os
 import time
 
 TOUR_HOST_TAG = "steppy-tour-host"
-TOUR_EVENTS = ("tour-start", "tour-step", "tour-complete", "tour-dismiss", "tour-offpath", "tour-error")
+TOUR_EVENTS = ("tour-start", "tour-step", "tour-complete", "tour-next", "tour-dismiss", "tour-offpath", "tour-error")
 TOURS_KILL_SWITCH_GLOBAL = "__STEPPY_TOURS_DISABLED__"
 TOUR_PROBE_BINDING = "__steppy_tour_event"
 ATTR_STEP_ID = "data-step-id"
@@ -46,6 +46,9 @@ _PROBE_JS = """
   window.__steppyTourProbe = true;
   for (const name of %s) {
     window.addEventListener(name, (event) => {
+      // The end card would sit over the steps that follow the tour. Set per start,
+      // not once: a tour resumed after a reload runs in a new host element.
+      if (name === 'tour-start') event.composedPath()[0].nextCard = 'off';
       let detail = null;
       try { detail = JSON.parse(JSON.stringify(event.detail ?? null)); } catch (_) {}
       try { window.%s({type: name, detail, path: location.pathname}); } catch (_) {}

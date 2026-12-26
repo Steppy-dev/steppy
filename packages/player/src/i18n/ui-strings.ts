@@ -8,8 +8,8 @@
  * per-locale. A regional locale falls back to its base language (``fr-BE``
  * reads the ``fr`` strings) before English.
  *
- * ``next`` and ``progress`` come from ``ui/strings.ts``'s ``CHROME_STRINGS``,
- * shared with the in-app tour overlay so both say the same thing.
+ * ``next``, ``progress`` and ``nextUp`` come from ``ui/strings.ts``'s
+ * ``CHROME_STRINGS``, shared with the in-app tour overlay so both say the same thing.
  */
 
 import { CHROME_STRINGS, resolveStrings } from '../ui/strings.js';
@@ -33,6 +33,8 @@ export interface UiStrings {
   localeSwitcher: string;
   variantSwitcher: string;
   done: string;
+  /** Heading of the suggestions shown once the guide is completed. */
+  nextUp: string;
   /** Accessible label for the presentation-template segmented control. */
   templateSwitcher: string;
   /** Segmented-control button labels for each presentation template. */

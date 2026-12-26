@@ -363,6 +363,31 @@ describe('steppy-detect.js on a page', () => {
     expect(document.querySelector('steppy-guide')!.getAttribute('locale')).toBe('nl');
   });
 
+  it('honours ?lang= on the interactive page even with language detection off', async () => {
+    await runPage({
+      pageLocale: null,
+      locale: false,
+      url: '/guide/interactive.html?lang=NL-be',
+      languages: ['en-US'],
+      stored: { 'oce-lang': 'en' },
+    });
+    expect(document.querySelector('steppy-guide')!.getAttribute('locale')).toBe('nl');
+    // A link is not the reader's own pick: nothing is remembered.
+    expect(window.localStorage.getItem('oce-lang')).toBe('en');
+  });
+
+  it('with detection off, the interactive page ignores the browser and an unknown ?lang=', async () => {
+    for (const url of ['/guide/interactive.html', '/guide/interactive.html?lang=pl']) {
+      await runPage({ pageLocale: null, locale: false, url, languages: ['nl-BE'] });
+      expect(document.querySelector('steppy-guide')!.getAttribute('locale')).toBe('fr');
+    }
+  });
+
+  it('with detection off, ?lang= never redirects a page that has one language', async () => {
+    const { replace } = await runPage({ locale: false, url: '/guide/fr.html?lang=nl' });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('stores a pick made inside the player, not a host-driven change', async () => {
     await runPage({ pageLocale: null, url: '/guide/interactive.html' });
     const guide = document.querySelector('steppy-guide')!;

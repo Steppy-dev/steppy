@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Callable, Optional
@@ -13,7 +14,8 @@ from ._player_bundle import get_legacy_cursor_iife
 from ._templating import make_template_env
 from .captures import _has_captures, step_stem
 from .safe_paths import LinkGuard, output_boundary
-from .models import Scenario, Step, SteppyConfig
+from .models import NextEntry, Scenario, Step, SteppyConfig
+from .next_guides import next_up_label, pick_text
 from .parser import parse_scenario_file
 
 # ``_has_captures`` / ``step_stem`` are imported (not defined) here: they moved to
@@ -33,6 +35,20 @@ def _markdown_inline(text: Optional[str]) -> str:
     if text is None:
         return ""
     return _md.renderInline(str(text))
+
+
+# What would turn plain text into markup inside a Markdown link or list item.
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>])")
+
+
+def _markdown_plain(text: str) -> str:
+    """``text`` escaped so a Markdown reader shows it exactly as written."""
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
+def _markdown_destination(url: str) -> str:
+    """``url`` as a Markdown link destination: brackets would close it early."""
+    return url.replace("(", "%28").replace(")", "%29").replace("<", "%3C").replace(">", "%3E")
 
 
 def register_jinja_filters(env: jinja2.Environment) -> None:
@@ -1218,6 +1234,43 @@ class GuideAssembler:
             screenshot_url_fn=screenshot_url,
         )
 
+    def next_titles(
+        self, scenario: Scenario, locale: str, siblings: dict[str, Scenario]
+    ) -> list[tuple[NextEntry, str]]:
+        """The ``next`` entries this guide can offer, in order, with their title.
+
+        ``siblings`` are the scenarios whose guides land in this guide's own
+        folder (same ``user-guide-*`` tag). An entry outside it has no file to
+        point to and is left out; ``steppy validate`` is what reports a target
+        that does not exist.
+        """
+        found: list[tuple[NextEntry, str]] = []
+        for entry in scenario.next or []:
+            target = siblings.get(entry.scenario) if entry.scenario else None
+            if entry.url is None and target is None:
+                continue
+            title = pick_text(entry.title, locale, self.config.default_locale)
+            if title is None and target is not None:
+                title = target.title or target.slug
+            found.append((entry, title or ""))
+        return found
+
+    def _next_markdown_links(
+        self, scenario: Scenario, locale: str, siblings: dict[str, Scenario]
+    ) -> list[dict[str, Optional[str]]]:
+        """``next_titles`` as Markdown links: a sibling is just its file name."""
+        links: list[dict[str, Optional[str]]] = []
+        for entry, title in self.next_titles(scenario, locale, siblings):
+            description = pick_text(entry.description, locale, self.config.default_locale)
+            links.append(
+                {
+                    "title": _markdown_plain(title),
+                    "description": _markdown_plain(description) if description else None,
+                    "href": _markdown_destination(entry.url) if entry.url else f"./{entry.scenario}.md",
+                }
+            )
+        return links
+
     def generate_guide(
         self,
         scenario: Scenario,
@@ -1226,6 +1279,7 @@ class GuideAssembler:
         output_dir: Path,
         screenshots_dir: Path,
         layout: Optional[str] = None,
+        siblings: Optional[dict[str, Scenario]] = None,
     ) -> dict[str, str]:
         """
         Generate Markdown and HTML guides for a scenario, role, and locale.
@@ -1241,6 +1295,8 @@ class GuideAssembler:
                 ``<slug>/<locale>/<layout>/`` and the output path includes a
                 ``<layout>`` segment so per-layout guides don't overwrite each
                 other. When None, behavior matches the pre-layout era.
+            siblings: The scenarios whose guides are written to the same folder,
+                by slug: what this guide's ``next`` list may link to.
 
         Returns:
             Dict with keys "markdown" and "html" containing file paths
@@ -1289,6 +1345,8 @@ class GuideAssembler:
             title=scenario.title,
             role=role_display_name,
             steps=guide_steps,
+            next_label=next_up_label(locale),
+            next_guides=self._next_markdown_links(scenario, locale, siblings or {}),
         )
         markdown_path.write_text(markdown_content, encoding="utf-8")
 
@@ -1328,6 +1386,10 @@ class GuideAssembler:
             self._scenarios_cache[key] = cached
         return cached
 
+    def scenarios_for_tag(self, scenarios_dir: Path, tag: str) -> dict[str, Scenario]:
+        """The scenarios whose guides one ``user-guide-*`` tag assembles, by slug."""
+        return {s.slug: s for s in self._parse_scenarios_dir(scenarios_dir) if tag in s.tags}
+
     def _role_for_tag(self, tag: str) -> str:
         """``user-guide-editor`` → ``editor``, validated against configured roles."""
         if not tag.startswith("user-guide-"):
@@ -1365,10 +1427,8 @@ class GuideAssembler:
 
         # Find all scenarios with this tag
         results = {}
-        for scenario in self._parse_scenarios_dir(scenarios_dir):
-            if tag not in scenario.tags:
-                continue
-
+        siblings = self.scenarios_for_tag(scenarios_dir, tag)
+        for scenario in siblings.values():
             scenario_results = {}
             for locale in locales:
                 # Auto-discover per-layout subdirs under <slug>/<locale>/. When
@@ -1406,6 +1466,7 @@ class GuideAssembler:
                             output_dir,
                             screenshots_dir,
                             layout=layout,
+                            siblings=siblings,
                         )
                         scenario_results[result_key] = {
                             "status": "success",

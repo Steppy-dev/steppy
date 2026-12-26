@@ -4,7 +4,10 @@
  * Test-only oracle for ``ui-strings-parity.test.ts``.
  */
 
-import type { UiStrings } from '../../src/i18n/ui-strings.js';
+import type { UiStrings as CurrentUiStrings } from '../../src/i18n/ui-strings.js';
+
+/** ``nextUp`` came later; the frozen table does not have it. */
+type UiStrings = Omit<CurrentUiStrings, 'nextUp'>;
 
 export const LEGACY_UI_STRINGS: Record<string, UiStrings> = {
   en: {

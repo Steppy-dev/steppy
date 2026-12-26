@@ -97,7 +97,7 @@ describe('zones', () => {
     const seen: boolean[] = [];
     fixture.componentInstance.tourComplete.subscribe(() => seen.push(NgZone.isInAngularZone()));
     TestBed.inject(SteppyTours).events.subscribe(() => seen.push(NgZone.isInAngularZone()));
-    TestBed.inject(NgZone).runOutsideAngular(() => emit(overlay, 'tour-complete', { ...META, total: 5 }));
+    TestBed.inject(NgZone).runOutsideAngular(() => emit(overlay, 'tour-complete', { ...META, total: 5, next: [] }));
     expect(seen).toEqual([true, true]);
   });
 

@@ -6,6 +6,60 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+**A guide can say what to read next.** A scenario lists one to three follow-ups
+in its frontmatter, `next:`, and every output shows them when the guide ends:
+the static page, the interactive player, the video page, the Markdown guide, the
+Angular components and the in-app tour. Nothing changes for a project that does
+not use it: pages, manifests and tour files are the same bytes, apart from the
+player bundles and `guides.css`.
+
+**Upgrade `@steppy/player` before a guide mounted in an app uses `next`.** 0.11.1
+and older refuse a `guide.json` with a field they do not know, and show an error
+instead of the guide. An app that mounts a guide hosted elsewhere (Steppy Cloud,
+a guide site) must be on this version first. Tour files have no such constraint.
+
+### Added
+- **`next:` in a scenario's frontmatter**: 1 to 3 entries, the main one first. An
+  entry is a scenario's file name (`- send-invoice`), the same with its own
+  `title` and `description` (`- scenario: …`), or an http(s) address (`- url: …`,
+  `title` required). `validate`, `generate` and `build` fail on a scenario that
+  does not exist, naming the file and the closest match, and on a link to itself,
+  a duplicate, a fourth entry or an address that is not http(s). A scenario with
+  no guide in the build is a warning and is left out. Links keep the reader's
+  language and mode, and are relative, so they work under a sub-path or a version
+  prefix. See "What to read next" in the README.
+- **`nextGuides: { fromOnboarding: true }`** in the build config suggests the
+  onboarding path's following guide first, then the scenario's own list.
+- **`steppy:next`**, a cancelable event of `<steppy-guide>`
+  (`{ slug, nextSlug, locale, href }`): cancel it to navigate with the app's own
+  router. `onNext` in `@steppy/react`, `@next` in `@steppy/vue`; the generated
+  Angular components already do it.
+- **The end card of an in-app tour** offers the tours of the scenario's `next:`
+  list, with a Close button. `tour-complete` still fires once, at the same moment,
+  and its detail gains `next` (tour ids); picking one fires `tour-next`. The
+  host's `nextCard` (`next-card`) set to `off` leaves the ending to the app;
+  `@steppy/angular` has the `nextCard` setting and the `tourNext` output. New
+  parts: `card` and `next-tour`. The tour file gains an optional `next` (schema
+  version unchanged). New diagnostics: `next-other-role`, `next-params-missing`
+  and `next-no-tour`. A replay turns the card off.
+- **`video.outro_next: true`** names the first suggestion on the MP4's end card.
+  Off by default, because renaming that guide then re-renders the video.
+
+### Changed
+- **`<steppy-guide>` ignores a top-level field of `guide.json` it does not know**
+  instead of refusing the manifest, so a later addition will not break an app
+  that mounts a hosted guide. Everything below the top level stays strict.
+
+### Fixed
+- **The last step of an interactive guide is marked completed.** It stayed the
+  current step once the guide was over, in the overlay's progress, the sidebar's
+  timeline and the inline list. A guide finished while the cursor was still
+  travelling no longer lights the last hotspot either, and changing the language
+  or the layout of a finished guide redraws its last screenshot instead of playing
+  that step, and firing `steppy:complete`, a second time.
+- **An app can start a tour from a tour event.** `start()` called in a
+  `tour-complete` or `tour-dismiss` listener did nothing and resolved `false`.
+
 ## [0.11.1] - 2026-12-11
 
 **A hosted guide inside the app shows its screenshots.** `<steppy-guide>`

@@ -53,6 +53,8 @@ layouts:                      # optional; viewports this flow must pass in (keys
 exclusive: billing            # optional; never run at the same time as other scenarios naming this group
 mask: [data-testid="iban"]    # optional; covered with a solid box in this scenario's screenshots — see Masking
 tour: true                    # optional; also compile an in-app tour (needs tours.enabled) — see In-app tours
+next:                         # optional; 1-3 suggestions shown when the guide ends — see What to read next
+  - send-invoice
 guide:                        # optional; cursor animation timings for the HTML guide
   enabled: true               # opt this scenario into `steppy run --guide` / `steppy guide --guide`
   cursor:
@@ -1359,6 +1361,29 @@ Two structural concepts on top of individual guide entries:
 
 A guide listed in `onboarding.guides` can still belong to a group; onboarding is purely an ordered overlay, not an exclusive membership. The navbar always renders onboarding first (when enabled), then the entries in `navbar.order`, then any unlisted top-level entries in declaration order.
 
+### What to read next (frontmatter `next:`)
+
+One list per scenario, 1 to 3 entries, the main one first. Every output uses it: the static page, the interactive player, the video page, the Markdown guide, the Angular components, and the end card of the in-app tour.
+
+```yaml
+next:
+  - send-invoice                          # short form: a scenario's file name, without .md
+  - scenario: remove-inactive-customers   # the same, with its own words
+    title: {en: Tidy up the customers, fr: Trier les clients}      # default: the target guide's title
+    description: {en: Two minutes a month, fr: Deux minutes par mois}
+  - url: https://example.com/academy      # http(s) only, title required, guides only (never tours)
+    title: {en: Read the course, fr: Lire le cours}
+```
+
+- Name **scenarios**, not guide slugs: the build finds the guide made from each. When several guides share one scenario it links the first and warns.
+- Errors (`validate`, `generate`, `build`): a scenario that does not exist (with the closest match), a link to itself, a duplicate, more than 3 entries, a `url` without a `title` or that is not http(s). Loops between guides are allowed.
+- Warnings: a scenario with no guide in this build (another role's, or not listed) is left out of the guides; one with neither a guide nor a tour leads nowhere.
+- `nextGuides: { fromOnboarding: true }` in the build config puts the onboarding path's following guide first, then the scenario's own list. Do not repeat the path in every scenario when you use it.
+- `video.outro_next: true` in `config.yaml` names the first suggestion on the MP4's end card (a video is not clickable). Off by default: renaming that guide then re-renders the video.
+- **Upgrade `@steppy/player` first** in an app that mounts a guide hosted elsewhere: 0.11.1 and older refuse a `guide.json` with a `next` field.
+
+Pick what the reader is likely to do next, not everything related: one good suggestion beats three.
+
 ### Angular target (`target: 'angular'`)
 
 #### What it generates
@@ -1577,7 +1602,7 @@ What the build adds per guide:
 The player is a single Lit web component (`<steppy-guide>`) with:
 - **Attributes** — `src`, `locale`, `variant` (layout), `autoplay`, `start-index`
 - **Methods** — `next()`, `prev()`, `restart()`, `goTo(n)`
-- **Events** (CustomEvent, `composed: true`) — `steppy:ready`, `steppy:step`, `steppy:hotspot {target:'correct'|'miss'}`, `steppy:locale`, `steppy:variant`, `steppy:complete`, `steppy:error`
+- **Events** (CustomEvent, `composed: true`) — `steppy:ready`, `steppy:step`, `steppy:hotspot {target:'correct'|'miss'}`, `steppy:locale`, `steppy:variant`, `steppy:complete`, `steppy:next {slug, nextSlug, locale, href}` (cancelable: `preventDefault()` to navigate with the host's router), `steppy:error`
 - Built-in chrome (progress, restart, locale + variant switchers) and keyboard a11y (`Enter`/`Space` on focused hotspot, `←`/`→` review nav)
 
 Mounting the player inside an app on a guide hosted by Steppy Cloud (the app origin to declare, public and unlisted guides only, and `@steppy/player` 0.11.1 or later for its screenshots) is the `steppy-app-tours` skill, "A hosted guide inside the app".
@@ -1647,6 +1672,7 @@ steppy build --video                          # + narrated MP4s for guides decla
 | `onboarding.title` | no | `'Getting Started'` | LocalizedText. Title in navbar and on the onboarding landing page |
 | `onboarding.description` | no | — | LocalizedText. Optional intro text on the onboarding landing page |
 | `onboarding.guides` | yes if enabled | — | Ordered list of guide slugs (must reference existing `guides[].slug`s) |
+| `nextGuides.fromOnboarding` | no | `false` | Suggest the onboarding path's following guide first at the end of each guide, before the scenario's own `next:` (3 in all) |
 | `navbar.order` | yes | — | Ordered list of top-level slugs — group slugs and ungrouped-guide slugs only. Onboarding is added automatically; do not list `getting-started`. Guides with a `group:` set must not appear here |
 | `seo` | no | private | Static-target SEO / indexing controls (see the Static target section). Omitted ⇒ private |
 | `seo.mode` | no | `'private'` | `'private'` (noindex + `robots.txt` Disallow) or `'public'` (sitemap, canonical, hreflang, descriptions, optional OG) |
@@ -1783,6 +1809,7 @@ video:
   jpeg_quality: 90
   intro_ms: 1200
   outro_ms: 1500
+  outro_next: false        # true: name the first `next` guide on the end card
   hold_ms: 700             # pause on a step after its action
   min_step_ms: 1500        # floor per step, before narration stretches it
   narration_pad_ms: 400    # silence after each clip
@@ -1992,7 +2019,7 @@ The test still types the value, the guide keeps its wording, and the tour shows 
 
 ### Errors and warnings
 
-Every message names the tour, the scenario, the step and its heading, and ends with a fix. Errors fail `steppy validate` (exit 1) and stop `generate` before anything is written; warnings never change an exit code. Infos (`step-skipped`, `conditional-skipped`, `gate-dropped`, `gate-stale`, `gate-layouts-differ`, `reduced-to-host`, `layout-media-unchecked`) print only with `steppy tours --explain`, which says why each step was left out.
+Every message names the tour, the scenario, the step and its heading, and ends with a fix. Errors fail `steppy validate` (exit 1) and stop `generate` before anything is written; warnings never change an exit code. Infos (`step-skipped`, `conditional-skipped`, `gate-dropped`, `gate-stale`, `gate-layouts-differ`, `reduced-to-host`, `layout-media-unchecked`, `next-no-tour`) print only with `steppy tours --explain`, which says why each step was left out.
 
 | Code | Severity | Fix |
 |---|---|---|
@@ -2042,6 +2069,8 @@ Every message names the tour, the scenario, the step and its heading, and ends w
 | `target-click-on-action-step` | error | Drop `tour-target-click`, or make the step an information step (`tour-advance: manual`) |
 | `hover-collapse-risk` | warning | Add `tour-hold` naming the hovered menu to each click into it |
 | `text-link-dropped` | warning | Link only app routes or the guide site |
+| `next-other-role` | warning | A `next:` scenario's tour is for another role, so the end card leaves it out: link a tour of this role, or keep the link for the guides |
+| `next-params-missing` | warning | A `next:` tour's entry has a `:param` this tour's entry does not: it is offered only when the app passed that param to `start()` |
 | `no-tours` | warning | Tours are enabled but no scenario opts in: add `tour: true` to one |
 | `app-url-unresolved` | warning | An `apps.<role>.url` or `tours.guide_base_url` still holds an unset `${VAR}` at compile time: set it where you compile |
 | `layout-media-overlap` | warning | Two `tours.layouts` queries match the same width: make them disjoint |

@@ -10,6 +10,7 @@ import { defineTourHost } from './host.js';
 
 export { SteppyTourHost, defineTourHost } from './host.js';
 export type {
+  NextCardMode,
   TargetClickMode,
   TourHostApi,
   TourNavigate,

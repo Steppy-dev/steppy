@@ -14,9 +14,9 @@ export const ADVANCE_KINDS = ['click', 'input', 'change', 'visible', 'manual'] a
 export const TARGETED_ADVANCE_KINDS = ['click', 'input', 'change', 'visible'] as const;
 export const PLACEMENTS = ['top', 'bottom', 'left', 'right', 'auto'] as const;
 export const TARGET_CLICK_MODES = ['pass', 'next', 'block'] as const;
-export const TOUR_EVENTS = ['tour-start', 'tour-step', 'tour-complete', 'tour-dismiss', 'tour-offpath', 'tour-error'] as const;
+export const TOUR_EVENTS = ['tour-start', 'tour-step', 'tour-complete', 'tour-next', 'tour-dismiss', 'tour-offpath', 'tour-error'] as const;
 export const TOUR_ERROR_REASONS = ['target-timeout', 'entry-params', 'load-failed', 'schema-unsupported', 'invalid-data'] as const;
-export const TOUR_PARTS = ['layer', 'spotlight', 'bubble', 'title', 'body', 'progress', 'button', 'primary', 'secondary', 'next', 'close', 'skip', 'end', 'resume', 'pill', 'guide-link'] as const;
+export const TOUR_PARTS = ['layer', 'spotlight', 'bubble', 'title', 'body', 'progress', 'button', 'primary', 'secondary', 'next', 'close', 'skip', 'end', 'resume', 'pill', 'guide-link', 'card', 'next-tour'] as const;
 export const ATTR_TOUR_ID = 'data-tour-id';
 export const ATTR_STEP_ID = 'data-step-id';
 export const ATTR_STATE = 'data-state';
@@ -39,6 +39,8 @@ export const MEDIA_QUERY_PATTERN = '^[A-Za-z0-9 :().,<>=/_-]{1,256}$';
 export const BUILD_ID_PATTERN = '^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$';
 
 export const MAX_TOURS = 500;
+/** Tours a finished tour may suggest. */
+export const MAX_NEXT = 3;
 export const MAX_STEPS = 100;
 export const MAX_LOCALES = 32;
 export const MAX_LAYOUTS = 16;

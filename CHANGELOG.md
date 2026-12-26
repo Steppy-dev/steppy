@@ -6,17 +6,23 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-27
+
 **A guide can say what to read next.** A scenario lists one to three follow-ups
 in its frontmatter, `next:`, and every output shows them when the guide ends:
 the static page, the interactive player, the video page, the Markdown guide, the
 Angular components and the in-app tour. Nothing changes for a project that does
 not use it: pages, manifests and tour files are the same bytes, apart from the
-player bundles and `guides.css`.
+player bundles and `guides.css`. The generated suite is the one 0.11.1 writes
+(conftest generation 1) except for the tour replay helper, so an upgrade needs
+no `steppy generate` until a scenario with a tour uses `next`, and every contract
+keeps its version.
 
 **Upgrade `@steppy/player` before a guide mounted in an app uses `next`.** 0.11.1
 and older refuse a `guide.json` with a field they do not know, and show an error
 instead of the guide. An app that mounts a guide hosted elsewhere (Steppy Cloud,
-a guide site) must be on this version first. Tour files have no such constraint.
+a guide site) must be on 0.12.0 first, with `@steppy/angular` if it uses the
+adapter, which pins the player's exact version. Tour files have no such constraint.
 
 ### Added
 - **`next:` in a scenario's frontmatter**: 1 to 3 entries, the main one first. An
@@ -1643,7 +1649,8 @@ individual commit.
   `output:` also gained `extra: forbid`, so a `screenshot_dir:` typo now fails
   loudly instead of being swallowed.
 
-[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/Steppy-dev/steppy/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Steppy-dev/steppy/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/Steppy-dev/steppy/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/Steppy-dev/steppy/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Steppy-dev/steppy/compare/v0.10.0...v0.10.1

@@ -1380,7 +1380,7 @@ next:
 - Warnings: a scenario with no guide in this build (another role's, or not listed) is left out of the guides; one with neither a guide nor a tour leads nowhere.
 - `nextGuides: { fromOnboarding: true }` in the build config puts the onboarding path's following guide first, then the scenario's own list. Do not repeat the path in every scenario when you use it.
 - `video.outro_next: true` in `config.yaml` names the first suggestion on the MP4's end card (a video is not clickable). Off by default: renaming that guide then re-renders the video.
-- **Upgrade `@steppy/player` first** in an app that mounts a guide hosted elsewhere: 0.11.1 and older refuse a `guide.json` with a `next` field.
+- **Upgrade `@steppy/player` to 0.12.0 or later first** in an app that mounts a guide hosted elsewhere: 0.11.1 and older refuse a `guide.json` with a `next` field.
 
 Pick what the reader is likely to do next, not everything related: one good suggestion beats three.
 
